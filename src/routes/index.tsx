@@ -24,7 +24,7 @@ export const Route = createFileRoute("/")({
 });
 
 function CalypsoPage() {
-  // The map, panel, tour, sound, and scroll animation are the original
+  // The map, panel, sound, and scroll animation are the original
   // DOM modules; they attach to this markup once it is in the browser.
   useEffect(() => bootCalypso(), []);
 
@@ -117,17 +117,6 @@ function CalypsoPage() {
             aria-label="Toggle fullscreen"
           >
             {"\u2725"}
-          </button>
-        </div>
-        <button id="oa-tour-launch" className="oa-tour-launch">
-          ▶ guided tour
-        </button>
-        <div className="oa-path-choice">
-          <button id="oa-see-floats" className="oa-dive-btn">
-            explore on your own
-          </button>
-          <button id="oa-tour-launch-orientation" className="oa-dive-btn oa-dive-btn-secondary">
-            take the guided tour
           </button>
         </div>
       </section>

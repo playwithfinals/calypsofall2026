@@ -9,7 +9,6 @@ import { createInfoPanel } from './render/panel.js';
 import { loadArgoFloats, getDatasetMeta } from './data/index.js';
 import { wireThresholdNav } from './site/threshold.js';
 import { wireFullscreen, onFullscreenChange } from './site/fullscreen.js';
-import { createGuidedTour } from './site/tour.js';
 import { wireSessionObserver } from './notes/sessionObserver.js';
 import { wireInsight } from './site/insight.js';
 import { createDiveBadge } from './site/diveBadge.js';
@@ -80,22 +79,13 @@ export function bootCalypso() {
   }
 
   mountMap();
-  // Controls, panel, tour, and insight are UI chrome, not map content —
+  // Controls, panel, and insight are UI chrome, not map content —
   // they live in the separate, non-clipped overlay layer.
   createDepthControl(uiLayer, floats);
   disposers.push(createInfoPanel(uiLayer, floats));
   disposers.push(wireSessionObserver(floats));
   disposers.push(wireInsight(uiLayer));
 
-  const tour = createGuidedTour(document.querySelector('.oa-map-window'), uiLayer);
-  document.getElementById('oa-tour-launch')?.addEventListener('click', () => tour.start());
-
-  // The orientation section's tour button needs to scroll to the map
-  // first — same tour, same instance, different entry point.
-  document.getElementById('oa-tour-launch-orientation')?.addEventListener('click', () => {
-    document.getElementById('oa-atlas')?.scrollIntoView({ behavior: 'smooth' });
-    setTimeout(() => tour.start(), 500);
-  });
 
   // Debounced — resize/fullscreen-change fire many times in quick
   // succession, and remounting rebuilds ~270 SVG elements.
@@ -112,7 +102,6 @@ export function bootCalypso() {
     clearTimeout(remountTimer);
     window.removeEventListener('resize', scheduleRemount);
     offFullscreen();
-    tour.stop();
     currentDispose?.();
     disposers.forEach((d) => d?.());
     selectedFloatId.value = null;
