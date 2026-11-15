@@ -39,8 +39,10 @@ function describeFloat(f: Float): string {
     .map((r: Float['depthProfile'][number]) => `${r.pressureDbar} dbar: ${r.temperatureC} C, ${r.salinityPsu} PSU`)
     .join("\n");
   const traj = f.trajectory;
-  const drift = traj.length
-    ? `Drift track: ${traj.length} satellite fixes from ${traj[0].time.slice(0, 10)} (${traj[0].lat}, ${traj[0].lon}) to ${traj[traj.length - 1].time.slice(0, 10)} (${traj[traj.length - 1].lat}, ${traj[traj.length - 1].lon}).`
+  const first = traj[0];
+  const last = traj[traj.length - 1];
+  const drift = first && last
+    ? `Drift track: ${traj.length} satellite fixes from ${first.time.slice(0, 10)} (${first.lat}, ${first.lon}) to ${last.time.slice(0, 10)} (${last.lat}, ${last.lon}).`
     : "No drift track in this dataset.";
   return `Float WMO ${f.wmo}
 Position at this profile: lat ${f.lat}, lon ${f.lon}

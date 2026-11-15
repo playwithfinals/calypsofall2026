@@ -12,7 +12,7 @@ describe("ask about a float", () => {
     const history = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", text: `t${i}` }));
     const v = validateAskInput({ wmo: 2901623, question: "hi", history });
     expect(v?.history.length).toBe(MAX_TURNS);
-    expect(v?.history[0].text).toBe("t4");
+    expect(v?.history[0]?.text).toBe("t4");
   });
   it("never returns em dashes", () => {
     expect(stripEmDashes("cold \u2014 really cold")).toBe("cold, really cold");
