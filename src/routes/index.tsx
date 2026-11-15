@@ -30,9 +30,6 @@ function CalypsoPage() {
 
   return (
     <>
-      <button id="oa-sound-toggle" className="oa-sound-toggle">
-        ♪ sound off
-      </button>
 
       <header id="oa-threshold" className="oa-hero">
         <div className="oa-hero-inner">
@@ -72,7 +69,7 @@ function CalypsoPage() {
       <section id="oa-orientation" className="oa-section">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">WHAT THIS IS</span>
-          <h1 className="oa-wordmark">calypso</h1>
+          <h2 className="oa-wordmark">calypso</h2>
           <p>
             calypso is a live map built on real data from Argo floats, robots about the size of a
             fire hydrant that drift through the ocean measuring temperature and salinity, then
@@ -137,6 +134,7 @@ function CalypsoPage() {
             up. Drag to pan, scroll to zoom, and hit the corner button for the big view.
           </p>
         </div>
+        <dl id="oa-stats" className="oa-stats"></dl>
         <div className="oa-map-window">
           <div id="map"></div>
           <div id="oa-map-ui" className="oa-map-ui"></div>

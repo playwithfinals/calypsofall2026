@@ -986,3 +986,39 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
   from { opacity: 0; transform: translateX(24px); }
   to { opacity: 1; transform: none; }
 }
+
+/* Real-number strip above the map */
+.oa-stats {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 28px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0;
+  border-top: 1px solid color-mix(in srgb, var(--oa-ink) 15%, transparent);
+}
+.oa-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 18px 16px 4px 0;
+}
+.oa-stats dd {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 30px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.oa-stats dt {
+  margin-top: 6px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  opacity: 0.6;
+}
+.oa-stats > div { animation: oa-rise 700ms cubic-bezier(.2,.7,.2,1) both; }
+.oa-stats > div:nth-child(2) { animation-delay: 60ms; }
+.oa-stats > div:nth-child(3) { animation-delay: 120ms; }
+.oa-stats > div:nth-child(4) { animation-delay: 180ms; }
+.oa-stats > div:nth-child(5) { animation-delay: 240ms; }

@@ -12,7 +12,6 @@ import { wireFullscreen, onFullscreenChange } from './site/fullscreen.js';
 import { wireSessionObserver } from './notes/sessionObserver.js';
 import { wireInsight } from './site/insight.js';
 import { createDiveBadge } from './site/diveBadge.js';
-import { wireSoundToggle } from './site/sound.js';
 import { wireScrollReveal } from './site/scrollReveal.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
 import { selectedFloatId } from './state/store.js';
@@ -46,7 +45,6 @@ export function bootCalypso() {
 
   wireThresholdNav();
   wireFullscreen();
-  wireSoundToggle();
 
   const container = document.getElementById('map');
   const uiLayer = document.getElementById('oa-map-ui');
@@ -77,6 +75,7 @@ export function bootCalypso() {
   }
 
   mountMap();
+  renderStats(document.getElementById('oa-stats'), floats);
   // Controls, panel, and insight are UI chrome, not map content —
   // they live in the separate, non-clipped overlay layer.
   createDepthControl(uiLayer, floats);
@@ -119,4 +118,24 @@ export function bootCalypso() {
     uiLayer?.replaceChildren();
     container?.replaceChildren();
   };
+}
+
+// A row of real numbers pulled straight from the loaded floats. Every
+// figure is computed here from the dataset, nothing is typed in.
+function renderStats(el, floats) {
+  if (!el || !floats.length) return;
+  const deepest = Math.max(...floats.map((f) => f.maxDepthDbar));
+  const temps = floats.map((f) => f.surfaceTempC).filter((t) => Number.isFinite(t));
+  const readings = floats.reduce((n, f) => n + f.depthProfile.length, 0);
+  const fixes = floats.reduce((n, f) => n + f.trajectory.length, 0);
+  const stats = [
+    [String(floats.length), 'floats on this map'],
+    [`${Math.round(deepest).toLocaleString('en-US')}`, 'dbar, deepest dive here'],
+    [`${Math.min(...temps).toFixed(1)} to ${Math.max(...temps).toFixed(1)}`, '\u00b0C at the surface'],
+    [readings.toLocaleString('en-US'), 'depth readings'],
+  ];
+  if (fixes) stats.push([fixes.toLocaleString('en-US'), 'satellite position fixes']);
+  el.innerHTML = stats
+    .map(([n, label]) => `<div><dt>${label}</dt><dd>${n}</dd></div>`)
+    .join('');
 }
