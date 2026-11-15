@@ -13,7 +13,6 @@ import { wireSessionObserver } from './notes/sessionObserver.js';
 import { wireInsight } from './site/insight.js';
 import { createDiveBadge } from './site/diveBadge.js';
 import { wireSoundToggle } from './site/sound.js';
-import { createPipelineDiagram } from './site/pipelineDiagram.js';
 import { wireScrollReveal } from './site/scrollReveal.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
 import { selectedFloatId } from './state/store.js';
@@ -27,7 +26,6 @@ export function bootCalypso() {
   };
 
   mountInto('oa-dive-badge-mount', createDiveBadge());
-  mountInto('oa-pipeline-diagram-mount', createPipelineDiagram());
   wireScrollReveal();
 
   // Two real videos from the Argo Program itself, click to load so

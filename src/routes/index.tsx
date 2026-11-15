@@ -219,7 +219,6 @@ function CalypsoPage() {
             one corner of the planet, and falls back to a verified real dataset if the live servers
             are not reachable, never to made up numbers.
           </p>
-          <div id="oa-pipeline-diagram-mount"></div>
           <p id="oa-data-status" className="oa-data-status"></p>
           <p>
             The field note under each float is written from that float's own real numbers: its
