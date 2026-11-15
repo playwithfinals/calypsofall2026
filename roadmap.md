@@ -6,4 +6,7 @@
 - [x] Float log under the map
 - [x] Real-number strip above the map, remove sound button
 - [x] Ask questions about a selected float (AI explains its readings)
+- [x] Drift replay: scrub a float's real satellite fixes
+- [x] Community questions: every asked question + answer saved publicly, shown in a section
+- [x] Put the Calypso portrait in the intro (machineplaying.org feel)
 - [ ] Paper / Code links (waiting on user)

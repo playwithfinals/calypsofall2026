@@ -32,7 +32,8 @@ function CalypsoPage() {
     <>
 
       <header id="oa-threshold" className="oa-hero">
-        <div className="oa-hero-inner">
+        <div className="oa-hero-inner oa-hero-grid">
+          <div className="oa-hero-text">
           <p className="oa-hero-kicker">
             <span className="oa-hero-dot" aria-hidden="true"></span>
             fall research project &middot; junior year
@@ -63,6 +64,16 @@ function CalypsoPage() {
               Open the map &#8595;
             </button>
           </nav>
+          </div>
+          <figure className="oa-hero-portrait">
+            <img
+              src="/images/calypso.jpg"
+              alt="Kalipso, Bogini pieknowlosa, a portrait of Calypso by Jan Styka"
+            />
+            <figcaption>
+              <em>Calypso</em>, Jan Styka. She who conceals.
+            </figcaption>
+          </figure>
         </div>
       </header>
 
@@ -155,6 +166,19 @@ function CalypsoPage() {
         </aside>
       </section>
 
+      <section id="oa-community" className="oa-section">
+        <div className="oa-section-inner">
+          <span className="oa-eyebrow">PLATE IV &middot; THE QUESTION LOG</span>
+          <h2>what people asked the floats</h2>
+          <p>
+            Every question anyone asks a float ends up here, with the answer it got, for everyone
+            to read. The answers only ever use what that one float actually recorded. Tap a float
+            number to jump to it on the map.
+          </p>
+          <div id="oa-community-mount" className="oa-community"></div>
+        </div>
+      </section>
+
       <section id="oa-background" className="oa-section">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">THE PROGRAM</span>
@@ -185,19 +209,10 @@ function CalypsoPage() {
         <div className="oa-section-inner">
           <span className="oa-eyebrow">WHY CALYPSO</span>
           <h2 className="oa-calypso-heading">she who conceals</h2>
-          <img
-            src="/images/calypso.jpg"
-            alt="Kalipso, Bogini pieknowlosa, a portrait by Jan Styka"
-            className="oa-calypso-portrait"
-          />
-          <p className="oa-calypso-caption">
-            <em>Kalipso, Bogini pieknowlosa</em> (Calypso, the fair haired goddess), Jan Styka,
-            public domain.
-          </p>
           <p>
             Quick tangent, because this one is genuinely worth it. The project is named calypso,
             after the nymph from <em>The Odyssey</em> who keeps Odysseus on her island for seven
-            years. Her name comes from the Greek <em>kalyptein</em>, meaning to conceal. So calypso,
+            years (that is her, up at the top of the page). Her name comes from the Greek <em>kalyptein</em>, meaning to conceal. So calypso,
             literally, means she who hides things. Which tracks. The ocean hides almost everything
             happening beneath its surface, and this whole project exists because a fleet of quiet,
             patient robots keep bringing a little of that back into view.

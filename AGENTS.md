@@ -37,3 +37,5 @@ use the editor.
 - Live field notes go through `requestFieldNote` (`src/calypso/fieldNote.functions.ts`); without the `ANTHROPIC_API_KEY` secret it returns `not_configured` and the browser falls back to the local rule generator, so the app works with zero setup.
 - `pipeline/build_dataset.py` is an offline tool that rewrites `src/calypso/data/argo_sample.json`; the app never fetches Argo servers at runtime.
 - "Ask this float" goes through `requestFloatAnswer` (`src/calypso/ask/`): the server looks the float up in the bundled dataset by WMO and sends only those real numbers to Lovable AI, so the browser can never feed the model invented readings.
+
+- Answered float questions are saved to the public `community_questions` table only by `requestFloatAnswer` on the server (service role, no insert policy), so every logged answer came from a real model call on bundled data; the browser only reads it (`src/calypso/site/community.js`).

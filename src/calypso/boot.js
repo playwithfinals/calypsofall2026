@@ -16,6 +16,8 @@ import { wireScrollReveal } from './site/scrollReveal.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
 import { selectedFloatId } from './state/store.js';
 import { wireAskFloat } from './site/askFloat.js';
+import { wireDriftReplay } from './site/driftReplay.js';
+import { wireCommunity } from './site/community.js';
 
 export function bootCalypso() {
   const disposers = [];
@@ -91,7 +93,9 @@ export function bootCalypso() {
     const fs = document.fullscreenElement || document.webkitFullscreenElement;
     (fs ? uiLayer : inspector).appendChild(panel);
   };
+  disposers.push(wireDriftReplay(document.getElementById('oa-inspector'), floats));
   disposers.push(wireAskFloat(document.getElementById('oa-inspector')));
+  disposers.push(wireCommunity(document.getElementById('oa-community-mount'), floats));
   const offPanelFs = onFullscreenChange(placePanel);
   disposers.push(offPanelFs);
   disposers.push(wireSessionObserver(floats));

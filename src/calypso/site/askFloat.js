@@ -19,7 +19,7 @@ export function wireAskFloat(host) {
   box.innerHTML = `
     <div class="oa-ask-head">
       <span class="oa-ask-title">ask this float</span>
-      <span class="oa-ask-hint">answers use only what it recorded</span>
+      <span class="oa-ask-hint">answers use only what it recorded, and land in the public question log below</span>
     </div>
     <ol class="oa-ask-log" aria-live="polite"></ol>
     <div class="oa-ask-chips"></div>
@@ -68,6 +68,7 @@ export function wireAskFloat(host) {
       pending.classList.remove('oa-ask-pending');
       if ('answer' in res) {
         pending.textContent = res.answer;
+        if (res.saved) window.dispatchEvent(new CustomEvent('calypso:asked'));
         history = [...history, { role: 'user', text: q }, { role: 'assistant', text: res.answer }].slice(-6);
       } else {
         pending.textContent = res.error;
