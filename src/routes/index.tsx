@@ -34,20 +34,40 @@ function CalypsoPage() {
         ♪ sound off
       </button>
 
-      <section id="oa-threshold" className="oa-threshold">
-        <div className="oa-threshold-dot"></div>
-        <p className="oa-threshold-line">
-          Right now, thousands of robots are alone in the deep, quietly measuring an ocean none of
-          us can see.
-        </p>
-        <p className="oa-threshold-line oa-threshold-line-2">
-          No ship. No diver. Just a machine that dives, listens, and comes back with the truth.
-        </p>
-        <div id="oa-dive-badge-mount"></div>
-        <button id="oa-dive-in" className="oa-dive-btn">
-          dive in
-        </button>
-      </section>
+      <header id="oa-threshold" className="oa-hero">
+        <div className="oa-hero-inner">
+          <p className="oa-hero-kicker">
+            <span className="oa-hero-dot" aria-hidden="true"></span>
+            fall research project &middot; junior year
+          </p>
+          <h1 className="oa-hero-title">
+            <em>calypso</em>
+            <span className="oa-hero-sub">
+              provenance-aware exploration of the global Argo float network
+            </span>
+          </h1>
+          <p className="oa-hero-lede">
+            Right now, thousands of robots are alone in the deep, quietly measuring an ocean none of
+            us can see. This is a live map of what a handful of them actually recorded, and an
+            honest account of where every number came from.
+          </p>
+          <p className="oa-hero-byline">Bhavishya Srivastava</p>
+          <nav className="oa-pills" aria-label="Project links">
+            <span className="oa-pill oa-pill-soon" title="Link coming soon">
+              Paper <small>soon</small>
+            </span>
+            <span className="oa-pill oa-pill-soon" title="Link coming soon">
+              Code <small>soon</small>
+            </span>
+            <a className="oa-pill" href="https://argo.ucsd.edu/data/" target="_blank" rel="noopener">
+              Data &#8599;
+            </a>
+            <button id="oa-dive-in" className="oa-pill oa-pill-solid">
+              Open the map &#8595;
+            </button>
+          </nav>
+        </div>
+      </header>
 
       <section id="oa-orientation" className="oa-section">
         <div className="oa-section-inner">
@@ -70,7 +90,7 @@ function CalypsoPage() {
 
       <section id="oa-mechanism" className="oa-section">
         <div className="oa-section-inner">
-          <span className="oa-eyebrow">HOW ARGO FLOATS WORK</span>
+          <span className="oa-eyebrow">PLATE I &middot; HOW ARGO FLOATS WORK</span>
           <h2>a simple machine, doing something remarkable</h2>
           <p>
             An Argo float is a real, physical robot, roughly the size of a fire hydrant. It carries a
@@ -95,6 +115,16 @@ function CalypsoPage() {
             Once it reaches the surface it transmits that data by satellite, then sinks again to
             start the next cycle.
           </p>
+          <figure className="oa-plate">
+            <img
+              src="/images/argo_cycle_diagram.png"
+              alt="Diagram of the Argo float cycle: descent to parking depth, ten day drift, deeper descent, profiling ascent, and satellite transmission at the surface"
+              loading="lazy"
+            />
+            <figcaption>
+              <span>Plate II</span> The ten day cycle. Park, drift, dive, rise, phone home, repeat.
+            </figcaption>
+          </figure>
           <div id="oa-video-mount" className="oa-video-grid"></div>
           <p className="oa-citations">
             Source:{" "}
@@ -224,7 +254,7 @@ function CalypsoPage() {
       </section>
 
       <footer className="oa-footer">
-        <p>Bhavishya Srivastava &middot; Summer 2026</p>
+        <p>Bhavishya Srivastava &middot; Fall 2026</p>
       </footer>
     </>
   );

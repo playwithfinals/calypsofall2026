@@ -6,7 +6,7 @@ export function wireThresholdNav() {
   const seeFloats = document.getElementById('oa-see-floats');
 
   diveIn?.addEventListener('click', () => {
-    document.getElementById('oa-orientation')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('oa-atlas')?.scrollIntoView({ behavior: 'smooth' });
   });
 
   seeFloats?.addEventListener('click', () => {

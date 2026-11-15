@@ -12,7 +12,6 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "../src";
 @import "tw-animate-css";
-@import "@fontsource-variable/inter/wght.css";
 @import "./calypso/calypso.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -90,7 +89,7 @@
   --radius: 0.625rem;
   /* calypso palette: paper, ink, shelf water, one warm accent, and the
      cold/warm ends of the real temperature gradient. */
-  --oa-paper: oklch(0.977 0.010 87.5);
+  --oa-paper: oklch(0.986 0.017 94);
   --oa-ink: oklch(0.327 0.046 190.7);
   --oa-water: oklch(0.831 0.043 207.6);
   --oa-accent: oklch(0.718 0.133 59.7);
