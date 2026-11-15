@@ -15,6 +15,7 @@ import { createDiveBadge } from './site/diveBadge.js';
 import { wireScrollReveal } from './site/scrollReveal.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
 import { selectedFloatId } from './state/store.js';
+import { wireAskFloat } from './site/askFloat.js';
 
 export function bootCalypso() {
   const disposers = [];
@@ -90,6 +91,7 @@ export function bootCalypso() {
     const fs = document.fullscreenElement || document.webkitFullscreenElement;
     (fs ? uiLayer : inspector).appendChild(panel);
   };
+  disposers.push(wireAskFloat(document.getElementById('oa-inspector')));
   const offPanelFs = onFullscreenChange(placePanel);
   disposers.push(offPanelFs);
   disposers.push(wireSessionObserver(floats));
