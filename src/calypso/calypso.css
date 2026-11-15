@@ -476,25 +476,29 @@ code {
    palette as everything else. One control, no chrome around it. */
 .oa-control {
   position: absolute;
-  top: 16px;
-  left: 16px;
-  background: color-mix(in srgb, var(--oa-paper) 88%, transparent);
-  border: 1px solid var(--oa-ink);
-  border-top: 2px solid var(--oa-accent);
-  border-radius: 6px;
-  padding: 10px 14px;
-  font-size: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--oa-paper) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--oa-ink) 35%, transparent);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 11px;
+  backdrop-filter: blur(6px);
   z-index: 10;
 }
 
 .oa-control-label {
   display: block;
-  margin-bottom: 6px;
+  margin: 0;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .oa-slider {
-  width: 180px;
+  width: 130px;
   accent-color: var(--oa-accent);
 }
 

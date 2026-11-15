@@ -203,13 +203,20 @@ function drawGeographicLines(tile, path, lines, offset) {
     labelPath.setAttribute('stroke', 'none'); // invisible — exists only for textPath to follow
     g.appendChild(labelPath);
 
+    // The Date Line wiggles around island groups, so text along it
+    // turns into a scribble. Its dotted line is self-explanatory.
+    if (feature.geometry.type === 'MultiLineString') return;
     const text = document.createElementNS(NS, 'text');
-    text.setAttribute('font-size', '9');
-    text.setAttribute('font-family', 'system-ui, sans-serif');
+    text.setAttribute('font-size', '8');
+    text.setAttribute('font-family', "'JetBrains Mono', ui-monospace, monospace");
+    text.setAttribute('letter-spacing', '0.04em');
     text.setAttribute('fill', theme.ink);
     const textPath = document.createElementNS(NS, 'textPath');
     textPath.setAttributeNS('http://www.w3.org/1999/xlink', 'href', `#${labelId}`);
-    textPath.setAttribute('startOffset', '2%');
+    // Stagger labels along their lines so they never stack at the
+    // left edge; the vertical Date Line label sits mid-ocean instead.
+    const isVertical = feature.geometry.type === 'MultiLineString';
+    textPath.setAttribute('startOffset', isVertical ? '30%' : `${4 + (i % 5) * 17}%`);
     textPath.textContent = feature.properties.name;
     text.appendChild(textPath);
     g.appendChild(text);
@@ -226,6 +233,12 @@ function drawGeographicLines(tile, path, lines, offset) {
 // a close margin.
 function longestSegmentPath(pathGen, feature) {
   if (feature.geometry.type !== 'MultiLineString') {
+    // Some lines (the polar circles) are stored east-to-west, which
+    // renders their labels upside down. Run them west-to-east instead.
+    const c = feature.geometry.coordinates;
+    if (c.length > 1 && c[0][0] > c[c.length - 1][0]) {
+      return pathGen({ type: 'LineString', coordinates: [...c].reverse() });
+    }
     return pathGen(feature);
   }
   let best = null;
