@@ -208,7 +208,7 @@ function drawGeographicLines(tile, path, lines, offset) {
     if (feature.geometry.type === 'MultiLineString') return;
     const text = document.createElementNS(NS, 'text');
     text.setAttribute('font-size', '8');
-    text.setAttribute('font-family', "'JetBrains Mono', ui-monospace, monospace");
+    text.setAttribute('font-family', 'inherit');
     text.setAttribute('letter-spacing', '0.04em');
     text.setAttribute('fill', theme.ink);
     const textPath = document.createElementNS(NS, 'textPath');
