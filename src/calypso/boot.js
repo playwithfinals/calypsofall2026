@@ -80,7 +80,19 @@ export function bootCalypso() {
   // Controls, panel, and insight are UI chrome, not map content —
   // they live in the separate, non-clipped overlay layer.
   createDepthControl(uiLayer, floats);
-  disposers.push(createInfoPanel(uiLayer, floats));
+  // The float log lives under the map on the page, and slides into
+  // the map itself only in fullscreen, so it never covers floats in
+  // the normal view.
+  const inspector = document.getElementById('oa-inspector') || uiLayer;
+  disposers.push(createInfoPanel(inspector, floats));
+  const placePanel = () => {
+    const panel = document.querySelector('.oa-panel');
+    if (!panel) return;
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    (fs ? uiLayer : inspector).appendChild(panel);
+  };
+  const offPanelFs = onFullscreenChange(placePanel);
+  disposers.push(offPanelFs);
   disposers.push(wireSessionObserver(floats));
   disposers.push(wireInsight(uiLayer));
 

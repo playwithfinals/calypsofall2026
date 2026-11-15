@@ -129,6 +129,14 @@ function CalypsoPage() {
       </section>
 
       <section id="oa-atlas" className="oa-section oa-atlas-section">
+        <div className="oa-atlas-head">
+          <span className="oa-eyebrow">PLATE III &middot; THE LIVE MAP</span>
+          <h2>go poke a float</h2>
+          <p>
+            Every dot is one real robot. Click one and read what it actually measured on the way
+            up. Drag to pan, scroll to zoom, and hit the corner button for the big view.
+          </p>
+        </div>
         <div className="oa-map-window">
           <div id="map"></div>
           <div id="oa-map-ui" className="oa-map-ui"></div>
@@ -141,6 +149,12 @@ function CalypsoPage() {
             {"\u2725"}
           </button>
         </div>
+        <aside id="oa-inspector" className="oa-inspector" aria-live="polite">
+          <p className="oa-inspector-empty">
+            <span aria-hidden="true">&#8593;</span> pick any float on the map and its log shows up
+            here
+          </p>
+        </aside>
       </section>
 
       <section id="oa-background" className="oa-section">

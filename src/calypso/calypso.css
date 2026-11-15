@@ -905,3 +905,84 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
   transition: text-decoration-color 200ms ease;
 }
 .oa-section a:hover { text-decoration-color: var(--oa-ink); }
+
+/* Plate III: map heading + float log underneath */
+.oa-atlas-head {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 28px;
+}
+.oa-atlas-head p { max-width: 58ch; line-height: 1.65; opacity: 0.85; margin: 0; }
+
+.oa-inspector {
+  width: 100%;
+  max-width: 960px;
+  margin: 20px auto 0;
+  box-sizing: border-box;
+}
+
+.oa-inspector-empty {
+  margin: 0;
+  padding: 22px 0;
+  border-top: 1px solid color-mix(in srgb, var(--oa-ink) 15%, transparent);
+  font-family: 'Fraunces', Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  opacity: 0.6;
+}
+.oa-inspector:has(.oa-panel:not([hidden])) .oa-inspector-empty { display: none; }
+
+.oa-inspector .oa-panel {
+  position: static;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--oa-ink) 15%, transparent);
+  border-radius: 0;
+  padding: 24px 0 8px;
+  font-size: 14px;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  column-gap: 40px;
+  row-gap: 4px;
+  align-items: start;
+  animation: oa-rise 500ms cubic-bezier(.2,.7,.2,1) both;
+}
+.oa-inspector .oa-panel[hidden] { display: none; }
+.oa-inspector .oa-panel > :nth-child(-n+5) { grid-column: 1; }
+.oa-inspector .oa-panel > :nth-child(1) { grid-row: 1; font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 400; margin-bottom: 8px; }
+.oa-inspector .oa-panel > :nth-child(2) { grid-row: 2; }
+.oa-inspector .oa-panel > :nth-child(3) { grid-row: 3; }
+.oa-inspector .oa-panel > :nth-child(4) { grid-row: 4; }
+.oa-inspector .oa-panel > :nth-child(5) { grid-row: 5; }
+.oa-inspector .oa-panel > :nth-child(6) { grid-column: 2; grid-row: 1; align-self: end; }
+.oa-inspector .oa-panel > :nth-child(7) { grid-column: 2; grid-row: 2 / span 4; }
+.oa-inspector .oa-panel > :nth-child(8) { grid-column: 3; grid-row: 1; align-self: end; }
+.oa-inspector .oa-panel > :nth-child(9) { grid-column: 3; grid-row: 2 / span 4; }
+.oa-inspector .oa-panel > :nth-child(10) { grid-column: 1 / -1; grid-row: 6; margin-top: 20px; font-family: 'Fraunces', Georgia, serif; font-size: 19px; line-height: 1.5; max-width: 62ch; }
+.oa-inspector .oa-panel > :nth-child(11) { grid-column: 1 / -1; grid-row: 7; }
+.oa-inspector .oa-panel svg { width: 100%; height: auto; max-height: 180px; }
+.oa-panel-row { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+  .oa-inspector .oa-panel { grid-template-columns: 1fr; }
+  .oa-inspector .oa-panel > * { grid-column: 1 !important; grid-row: auto !important; }
+}
+
+/* Fullscreen: the same log becomes a right-side drawer inside the map */
+.oa-map-window:fullscreen .oa-panel {
+  left: auto;
+  right: 16px;
+  top: 72px;
+  bottom: auto;
+  max-width: 300px;
+  max-height: calc(100% - 100px);
+  animation: oa-slide-in 400ms cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes oa-slide-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
