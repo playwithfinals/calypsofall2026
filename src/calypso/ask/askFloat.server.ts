@@ -20,14 +20,23 @@ Hard rules:
 - Write the project name as lowercase "calypso".
 - If the question is unrelated to the ocean or this float, gently steer back.`;
 
-type Float = ReturnType<typeof loadArgoFloats>[number];
+type Float = {
+  wmo: number;
+  lat: number;
+  lon: number;
+  time: string;
+  surfaceTempC: number;
+  maxDepthDbar: number;
+  depthProfile: { pressureDbar: number; temperatureC: number; salinityPsu: number }[];
+  trajectory: { lat: number; lon: number; time: string }[];
+};
 
 function describeFloat(f: Float): string {
   const p = f.depthProfile;
   const step = Math.max(1, Math.ceil(p.length / 40));
-  const sampled = p.filter((_, i) => i % step === 0 || i === p.length - 1);
+  const sampled = p.filter((_: unknown, i: number) => i % step === 0 || i === p.length - 1);
   const rows = sampled
-    .map((r) => `${r.pressureDbar} dbar: ${r.temperatureC} C, ${r.salinityPsu} PSU`)
+    .map((r: Float['depthProfile'][number]) => `${r.pressureDbar} dbar: ${r.temperatureC} C, ${r.salinityPsu} PSU`)
     .join("\n");
   const traj = f.trajectory;
   const drift = traj.length
@@ -50,7 +59,7 @@ function statusOf(err: unknown): number | undefined {
 
 export async function askAboutFloat(input: AskInput, apiKey: string | undefined, signal?: AbortSignal): Promise<AskResult> {
   if (!apiKey) return { error: "Asking questions isn't set up on this copy of the site yet." };
-  const float = loadArgoFloats().find((f) => f.wmo === input.wmo);
+  const float = (loadArgoFloats() as Float[]).find((f: Float) => f.wmo === input.wmo);
   if (!float) return { error: "That float isn't in this dataset." };
 
   const runIdFetch = createLovableAiGatewayRunIdFetch();
