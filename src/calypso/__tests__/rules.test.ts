@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+
+// @ts-expect-error -- plain JS module from the original project
+import { getFleetStatus } from "../notes/fleetHealth.js";
+// @ts-expect-error -- plain JS module from the original project
+import { generateFieldNote } from "../notes/fieldNotes.js";
+
+const now = new Date("2026-01-31T00:00:00Z");
+const daysAgo = (d: number) => new Date(now.getTime() - d * 86400000).toISOString();
+
+describe("fleet health (10-day Argo cycle)", () => {
+  it("is on schedule up to 15 days", () => {
+    expect(getFleetStatus({ time: daysAgo(15) }, now).status).toBe("reporting on schedule");
+  });
+  it("is overdue from 16 to 30 days", () => {
+    expect(getFleetStatus({ time: daysAgo(16) }, now).status).toBe("overdue");
+    expect(getFleetStatus({ time: daysAgo(30) }, now).status).toBe("overdue");
+  });
+  it("has gone quiet after 30 days", () => {
+    expect(getFleetStatus({ time: daysAgo(31) }, now).status).toBe("gone quiet");
+  });
+});
+
+describe("local field note rules", () => {
+  it("uses the float's own numbers and bands", () => {
+    const note = generateFieldNote({ wmo: 42, time: "2019-05-01", surfaceTempC: 27, maxDepthDbar: 1800 });
+    expect(note).toContain("Float 42 has been drifting since 2019");
+    expect(note).toContain("tropically warm, at 27\u00b0C");
+    expect(note).toContain("about as deep as these floats are built to go");
+  });
+});

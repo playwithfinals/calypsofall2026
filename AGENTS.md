@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The calypso page is the original vanilla-JS DOM modules under `src/calypso/`, booted from `src/routes/index.tsx` via `bootCalypso()` in a `useEffect`; keep module top-levels free of DOM access so SSR can import them, and return disposers from anything that adds effects or listeners.
+- `src/styles.css` loads Tailwind theme + utilities without preflight, because `src/calypso/calypso.css` relies on browser default spacing and `content-box` sizing.
+- Calypso CSS variables are namespaced `--oa-*` and defined in `src/styles.css` so they never collide with the shadcn tokens.
+- Live field notes go through `requestFieldNote` (`src/calypso/fieldNote.functions.ts`); without the `ANTHROPIC_API_KEY` secret it returns `not_configured` and the browser falls back to the local rule generator, so the app works with zero setup.
+- `pipeline/build_dataset.py` is an offline tool that rewrites `src/calypso/data/argo_sample.json`; the app never fetches Argo servers at runtime.

@@ -1,0 +1,110 @@
+{
+  "source": "code-archive (calypso-main.zip, Vite + vanilla JS)",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "index.html + src/**/*.js (map, panel, tour, sound, scroll reveal, videos)",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "styles_fonts_assets",
+      "source": "src/style.css, public/fonts, public/images, public/data geojson",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "schema",
+      "source": "none (no database)",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "records",
+      "source": "bundled src/data/argo_sample.json (static dataset, no DB)",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "auth_identities",
+      "source": "none (no login)",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "authorization",
+      "source": "none",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "uploaded_file_bytes",
+      "source": "none",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "ai_field_notes",
+      "source": "server/fieldNoteHandler.mjs (AWS Lambda -> Anthropic, ANTHROPIC_API_KEY), optional; local rule fallback",
+      "outcome": "migrate to built-in server function, keep Anthropic provider",
+      "status": "verified",
+      "next_action": "Live AI notes activate once ANTHROPIC_API_KEY is added; local fallback verified in browser, Anthropic call path verified with mocked tests"
+    },
+    {
+      "capability": "secrets",
+      "source": "ANTHROPIC_API_KEY (optional)",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Optional: user adds ANTHROPIC_API_KEY via secure form, or chooses Lovable AI instead"
+    },
+    {
+      "capability": "public_endpoints",
+      "source": "Lambda Function URL (only caller is this frontend)",
+      "outcome": "replaced by in-app server function; Lambda left untouched on AWS",
+      "status": "verified",
+      "next_action": "Old Lambda can be deleted on AWS whenever the user wants; nothing calls it now"
+    },
+    {
+      "capability": "schedules",
+      "source": "none (pipeline is manual)",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "data_pipeline",
+      "source": "pipeline/build_dataset.py (offline Python tool)",
+      "outcome": "migrate as repo tool",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "tests",
+      "source": "tests/smoke.test.mjs, server/fieldNoteHandler.test.mjs",
+      "outcome": "port logic tests to vitest; UI flows checked in browser",
+      "status": "verified",
+      "next_action": "none"
+    },
+    {
+      "capability": "hosting_cutover",
+      "source": "Vercel (VITE_FIELD_NOTE_ENDPOINT)",
+      "outcome": "Lovable publish",
+      "status": "pending",
+      "next_action": "User publishes from Lovable; Vercel deployment can be retired after"
+    },
+    {
+      "capability": "verification",
+      "source": "-",
+      "outcome": "-",
+      "status": "verified",
+      "next_action": "none"
+    }
+  ]
+}

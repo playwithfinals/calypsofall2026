@@ -1,0 +1,711 @@
+/* Real Latin Modern, the same font family used to typeset the
+   project's own written report, converted from the actual OTF files
+   in a real LaTeX distribution rather than approximated. Headings
+   here and the report's own headings share literal font files, not
+   just a similar look. */
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('/fonts/lmroman10-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('/fonts/lmroman10-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('/fonts/lmroman10-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Latin Modern Roman Caps';
+  src: url('/fonts/lmromancaps10-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+html, body {
+  margin: 0;
+  background: var(--oa-paper);
+  color: var(--oa-ink);
+  font-family: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  scroll-behavior: smooth;
+}
+
+h1, h2 {
+  font-family: 'Latin Modern Roman', Georgia, serif;
+  font-weight: 700;
+}
+
+/* The wordmark gets the real small caps face, the exact same visual
+   effect \textsc{} produces on the report's own title page. Same
+   font family, same design, on both documents. */
+.oa-wordmark {
+  font-family: 'Latin Modern Roman Caps', 'Latin Modern Roman', Georgia, serif;
+}
+
+/* Inline code (file paths, etc.) still wants a real monospace, but
+   doesn't need a whole extra webfont for a handful of words,
+   the system's own default monospace is fine here. */
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* Small eyebrow labels above section content, a typewriter log
+   habit, not a heading. Sits above the section's own <h1>/<h2>. */
+.oa-eyebrow {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+  margin-bottom: 12px;
+}
+
+.oa-eyebrow::before {
+  content: '\00B7\00A0\00A0'; /* a middle dot, not an em dash */
+}
+
+/* The threshold — quiet, dark, one line, one button. Deliberately
+   not a generic hero banner: this is the one moment before any real
+   content, so it earns being different from every section after it. */
+.oa-threshold {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: var(--oa-ink);
+  color: var(--oa-paper);
+  text-align: center;
+  padding: 0 24px;
+}
+
+.oa-threshold-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--oa-warm);
+  animation: oa-drift 4s ease-in-out infinite;
+}
+
+@keyframes oa-drift {
+  0%, 100% { transform: translateX(-30px); opacity: 0.5; }
+  50% { transform: translateX(30px); opacity: 1; }
+}
+
+.oa-threshold-line {
+  max-width: 32ch;
+  font-size: 18px;
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.oa-dive-btn {
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 10px 22px;
+  cursor: pointer;
+  transition: opacity 200ms ease, transform 150ms ease;
+}
+
+.oa-dive-btn:hover {
+  opacity: 0.7;
+}
+
+/* One real tactile press state, shared across every button on the
+   site instead of duplicated per button class — press anything and
+   it visibly compresses, a small but genuine "this responded to you"
+   signal. Transform, not opacity, so it composes cleanly with
+   whatever else a given button already animates. */
+.oa-dive-btn:active,
+.oa-fullscreen-btn:active,
+.oa-sound-toggle:active,
+.oa-tour-launch:active,
+.oa-tour-actions button:active {
+  transform: scale(0.94);
+}
+
+/* The dual-path choice at the top of the orientation section —
+   explore freely, or take the guided tour. Both real, equal weight,
+   the visitor picks. */
+.oa-path-choice {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+
+.oa-dive-btn-secondary {
+  background: var(--oa-ink);
+  color: var(--oa-paper);
+  border-color: var(--oa-ink);
+}
+
+/* The honest data-source line, right under the pipeline diagram —
+   real metadata the pipeline itself wrote, never guessed. */
+.oa-data-status {
+  font-size: 12px;
+  opacity: 0.65;
+  margin: 4px 0 20px;
+}
+
+.oa-pipeline-diagram {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  margin: 20px 0;
+}
+
+.oa-dive-badge {
+  color: var(--oa-paper);
+  animation: oa-spin 14s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.oa-dive-badge text {
+  fill: currentColor;
+  opacity: 0.75;
+}
+
+@keyframes oa-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Every non-threshold section shares the same rhythm — generous
+   vertical space, a readable column, nothing fighting for attention. */
+.oa-section {
+  padding: 96px 24px;
+}
+
+.oa-section-inner {
+  max-width: 72ch;
+  margin: 0 auto;
+  line-height: 1.7;
+  padding: 0 8px;
+}
+
+/* The actual brand moment. Italic Fraunces at a larger size than any
+   other heading on the site, real letter-spacing refinement, the one
+   place the font gets to be the whole point rather than supporting
+   the words next to it. */
+.oa-wordmark {
+  font-size: 44px;
+  letter-spacing: 0.02em;
+  margin-bottom: 24px;
+}
+
+.oa-fun-fact {
+  border-left: 2px solid var(--oa-accent);
+  padding-left: 16px;
+  font-style: italic;
+}
+
+/* The mythology section's own heading gets the same elegant italic
+   treatment as the wordmark, tying the two together as one identity
+   moment rather than two unrelated headings. */
+.oa-calypso-heading {
+  font-style: italic;
+}
+
+/* A real historical painting, not a stock photo -- given a gentle
+   tint toward the site's own paper/ink palette so it reads as part
+   of this project's world instead of a random image pasted in. */
+.oa-calypso-portrait {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  margin: 24px auto 8px;
+  border-radius: 8px;
+  border: 1px solid var(--oa-ink);
+  filter: sepia(0.3) saturate(0.85) contrast(1.02);
+}
+
+.oa-calypso-caption {
+  text-align: center;
+  font-size: 11px;
+  font-style: italic;
+  opacity: 0.6;
+  margin: 0 0 24px;
+}
+
+.oa-calypso-source {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.oa-citations {
+  font-size: 12px;
+  opacity: 0.75;
+  border-top: 1px solid color-mix(in srgb, var(--oa-ink) 20%, transparent);
+  padding-top: 12px;
+  margin-top: 16px;
+}
+
+.oa-atlas-section {
+  padding: 48px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The map, as an embedded, controllable window rather than the
+   whole page. Fills the viewport again only in real fullscreen. */
+.oa-map-window {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 2 / 1;
+  border: 1px solid var(--oa-ink);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.oa-map-window:fullscreen {
+  max-width: none;
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border-radius: 0;
+  border: none;
+}
+
+#map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Sits directly over the map, same box, but deliberately NOT
+   clipped -- controls, the panel, and the tour banner all live here
+   instead of inside #map, so nothing UI-related is ever silently cut
+   off by the SVG's own zoom/pan clip box. pointer-events: none on the
+   layer itself so it never blocks map interaction; each real control
+   re-enables pointer-events on itself. */
+.oa-map-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.oa-map-ui > * {
+  pointer-events: auto;
+}
+
+.oa-fullscreen-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 20;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--oa-ink);
+  background: color-mix(in srgb, var(--oa-paper) 88%, transparent);
+  color: var(--oa-ink);
+  cursor: pointer;
+  font-size: 14px;
+  transition: transform 150ms ease;
+}
+
+.oa-footer {
+  padding: 32px 24px 64px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.oa-footer a {
+  color: inherit;
+}
+
+/* Sound toggle — fixed, always reachable, clearly labeled with its
+   current state (never a silent icon-only guess). Off by default. */
+.oa-sound-toggle {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 100;
+  font: inherit;
+  font-size: 12px;
+  color: var(--oa-ink);
+  background: var(--oa-paper);
+  border: 1px solid var(--oa-ink);
+  border-radius: 999px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+/* The spotlight scrim itself is invisible -- box-shadow on the hole
+   below is what actually darkens everything else. This is a real,
+   common technique for exactly this "dim everything but one spot"
+   effect (used by most JS tour/onboarding libraries), not something
+   custom-built from scratch. */
+.oa-tour-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.oa-spotlight-hole {
+  position: absolute;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--oa-ink) 55%, transparent);
+  transition: left 400ms ease, top 400ms ease, width 400ms ease, height 400ms ease;
+  pointer-events: none;
+}
+
+.oa-spotlight-enter {
+  animation: oa-spotlight-pulse 700ms ease-out 1;
+}
+
+@keyframes oa-spotlight-pulse {
+  0% { outline: 3px solid color-mix(in srgb, var(--oa-accent) 70%, transparent); outline-offset: 6px; }
+  100% { outline: 3px solid transparent; outline-offset: 0; }
+}
+
+.oa-tour-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 61;
+  max-width: min(320px, calc(100% - 32px));
+  background: var(--oa-paper);
+  border: 1px solid var(--oa-accent);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+
+.oa-tour-caption-text {
+  margin-bottom: 8px;
+}
+
+.oa-tour-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.oa-tour-progress {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.oa-tour-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.oa-tour-actions button {
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid var(--oa-accent);
+  background: transparent;
+  color: var(--oa-ink);
+  border-radius: 999px;
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.oa-tour-launch {
+  display: block;
+  margin: 16px auto 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--oa-ink);
+  background: transparent;
+  border: 1px solid var(--oa-ink);
+  border-radius: 999px;
+  padding: 8px 18px;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.oa-note-source {
+  margin-top: 6px;
+  font-size: 10px;
+  opacity: 0.5;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+/* The one earned callback — fades in quietly, doesn't demand
+   attention, never repeats once it's said its one thing. */
+.oa-insight {
+  max-width: 60ch;
+  margin: 16px auto 0;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-style: italic;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 800ms ease, transform 800ms ease;
+}
+
+.oa-insight-visible {
+  opacity: 0.85;
+  transform: translateY(0);
+}
+
+/* Depth slider — sits over the map, top-left, same restrained
+   palette as everything else. One control, no chrome around it. */
+.oa-control {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background: color-mix(in srgb, var(--oa-paper) 88%, transparent);
+  border: 1px solid var(--oa-ink);
+  border-top: 2px solid var(--oa-accent);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  z-index: 10;
+}
+
+.oa-control-label {
+  display: block;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.oa-slider {
+  width: 180px;
+  accent-color: var(--oa-accent);
+}
+
+/* Info panel — appears only when a float is selected, echoing the
+   same hand-drawn restraint as the click ring on the map itself. */
+.oa-panel {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background: color-mix(in srgb, var(--oa-paper) 92%, transparent);
+  border: 1px solid var(--oa-ink);
+  border-top: 2px solid var(--oa-accent);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  z-index: 10;
+  min-width: 160px;
+  max-width: min(260px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+}
+
+.oa-panel-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--oa-accent);
+}
+
+.oa-panel-row {
+  opacity: 0.85;
+  line-height: 1.5;
+}
+
+.oa-panel-chart-label {
+  margin-top: 8px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.oa-chart {
+  display: block;
+  margin-top: 4px;
+}
+
+/* The Atlas's field-journal voice — typed in, not pasted in. */
+.oa-field-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--oa-accent) 40%, transparent);
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.5;
+  max-width: 220px;
+}
+
+/* One soft breath when a ring first appears — settles immediately
+   after, never loops, never distracts from the map itself. */
+.oa-ring-pulse {
+  animation: oa-pulse 600ms ease-out 1;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Markers materialize with a small bounce on map (re)build, staggered
+   per float via animation-delay set in JS. A slight overshoot
+   (cubic-bezier) reads as "arriving," not "loading." */
+.oa-marker-spawn {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: oa-marker-pop 350ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes oa-marker-pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+/* Sections fade and rise into place once, the first time they're
+   scrolled to — see src/site/scrollReveal.js. */
+.oa-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 600ms ease, transform 600ms ease;
+}
+
+.oa-reveal.oa-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes oa-pulse {
+  0% { transform: scale(0.7); opacity: 0.3; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* The one line shown while coastline data loads, instead of a blank
+   flash. Removed the instant the real map is ready. */
+.oa-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--oa-ink);
+  opacity: 0.6;
+}
+
+/* The one motion in the whole app besides zoom: floats fade in/out
+   when the depth filter changes, instead of hard-cutting. Matches
+   the same restraint as the wobbly ring — one deliberate touch. */
+.float-marker {
+  transition: opacity 250ms ease;
+}
+
+.oa-trajectory {
+  transition: opacity 400ms ease;
+}
+
+/* The float anatomy diagram, real and courtesy credited, shown at
+   full clarity, no color treatment, since it is a technical figure
+   people need to actually read, not a mood piece. */
+.oa-mechanism-figure {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: 24px auto 8px;
+  border-radius: 8px;
+  border: 1px solid var(--oa-ink);
+}
+
+.oa-mechanism-caption {
+  text-align: center;
+  font-size: 11px;
+  font-style: italic;
+  opacity: 0.6;
+  margin: 0 0 24px;
+}
+
+/* Two real videos, click to load, side by side on wide screens and
+   stacked on narrow ones. */
+.oa-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.oa-lite-yt {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--oa-ink);
+}
+
+.oa-lite-yt iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+.oa-lite-yt-thumb {
+  width: 100%;
+  height: 100%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  color: var(--oa-paper);
+  font: inherit;
+}
+
+.oa-lite-yt-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, color-mix(in srgb, var(--oa-ink) 75%, transparent), transparent 55%);
+}
+
+.oa-lite-yt-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--oa-ink) 70%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  z-index: 1;
+}
+
+.oa-lite-yt-caption {
+  position: relative;
+  z-index: 1;
+  padding: 10px 12px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.oa-footer p {
+  margin: 4px 0;
+}
