@@ -100,14 +100,6 @@ function CalypsoPage() {
             the bladder, making the float buoyant again. That is the entire mechanism, no engine, no
             propeller, just carefully controlled buoyancy.
           </p>
-          <img
-            src="/images/float-anatomy.png"
-            alt="A labeled cutaway diagram of an Argo float, showing the antenna, CTD sensor, internal reservoir, hydraulic pump, batteries, and external bladder"
-            className="oa-mechanism-figure"
-          />
-          <p className="oa-mechanism-caption">
-            Courtesy of Michael McClune, Scripps Institution of Oceanography.
-          </p>
           <p>
             Each float repeats the same real cycle roughly every ten days. It sinks to a drifting
             depth, moves with the current for about ten days, then descends further before rising
