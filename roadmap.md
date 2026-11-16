@@ -9,4 +9,6 @@
 - [x] Drift replay: scrub a float's real satellite fixes
 - [x] Community questions: every asked question + answer saved publicly, shown in a section
 - [x] Put the Calypso portrait in the intro (machineplaying.org feel)
+- [x] Fix portrait caption wrapping
+- [x] Remove ship photo section (user preferred it gone)
 - [ ] Paper / Code links (waiting on user)

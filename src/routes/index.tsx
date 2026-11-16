@@ -106,20 +106,6 @@ function CalypsoPage() {
         </div>
       </section>
 
-      <section id="oa-deploy" className="oa-section">
-        <div className="oa-section-inner">
-          <span className="oa-eyebrow">FIELD PHOTO &middot; GOING IN THE WATER</span>
-          <h2>yes, someone just drops it off the side of a ship</h2>
-          <p>
-            No launch pad, no countdown. A float gets lowered over the rail, it sinks, and that is the
-            last time a person touches it for years.
-          </p>
-          <figure className="oa-plate oa-plate-wide">
-            <img src="/images/ship_float_photo.png" alt="An Argo float being deployed from a research ship at sea" loading="lazy" />
-          </figure>
-        </div>
-      </section>
-
       <section id="oa-mechanism" className="oa-section">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">PLATE I &middot; HOW ARGO FLOATS WORK</span>
