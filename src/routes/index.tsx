@@ -32,6 +32,13 @@ function CalypsoPage() {
     <>
 
       <header id="oa-threshold" className="oa-hero">
+        <div className="oa-hero-sea" aria-hidden="true">
+          <svg viewBox="0 0 1200 400" preserveAspectRatio="none">
+            <path className="oa-wave oa-wave-1" d="M0 260 Q150 230 300 260 T600 260 T900 260 T1200 260 V400 H0Z" />
+            <path className="oa-wave oa-wave-2" d="M0 300 Q150 275 300 300 T600 300 T900 300 T1200 300 V400 H0Z" />
+            <path className="oa-wave oa-wave-3" d="M0 340 Q150 320 300 340 T600 340 T900 340 T1200 340 V400 H0Z" />
+          </svg>
+        </div>
         <div className="oa-hero-inner oa-hero-grid">
           <div className="oa-hero-text">
           <p className="oa-hero-kicker">
@@ -66,12 +73,15 @@ function CalypsoPage() {
           </nav>
           </div>
           <figure className="oa-hero-portrait">
+            <a href="https://en.wikipedia.org/wiki/Calypso_(mythology)" target="_blank" rel="noopener" aria-label="Read about Calypso in mythology">
             <img
               src="/images/calypso.jpg"
               alt="Kalipso, Bogini pieknowlosa, a portrait of Calypso by Jan Styka"
             />
+            </a>
             <figcaption>
-              <em>Calypso</em>, Jan Styka. She who conceals.
+              <a href="https://en.wikipedia.org/wiki/Calypso_(mythology)" target="_blank" rel="noopener"><em>Calypso</em></a>,{" "}
+              <a href="https://en.wikipedia.org/wiki/Jan_Styka" target="_blank" rel="noopener">Jan Styka</a>. She who conceals.
             </figcaption>
           </figure>
         </div>
@@ -93,6 +103,20 @@ function CalypsoPage() {
             explains exactly how they work, with a real diagram and real video, before you touch
             anything.
           </p>
+        </div>
+      </section>
+
+      <section id="oa-deploy" className="oa-section">
+        <div className="oa-section-inner">
+          <span className="oa-eyebrow">FIELD PHOTO &middot; GOING IN THE WATER</span>
+          <h2>yes, someone just drops it off the side of a ship</h2>
+          <p>
+            No launch pad, no countdown. A float gets lowered over the rail, it sinks, and that is the
+            last time a person touches it for years.
+          </p>
+          <figure className="oa-plate oa-plate-wide">
+            <img src="/images/ship_float_photo.png" alt="An Argo float being deployed from a research ship at sea" loading="lazy" />
+          </figure>
         </div>
       </section>
 
@@ -176,6 +200,20 @@ function CalypsoPage() {
             number to jump to it on the map.
           </p>
           <div id="oa-community-mount" className="oa-community"></div>
+        </div>
+      </section>
+
+      <section id="oa-impact" className="oa-section">
+        <div className="oa-section-inner">
+          <span className="oa-eyebrow">WHY ANY OF THIS MATTERS</span>
+          <h2>what all those profiles add up to</h2>
+          <p>
+            One float is a curiosity. Thousands of them, every ten days, for twenty plus years, is how
+            we know how much heat the ocean is soaking up.
+          </p>
+          <figure className="oa-plate">
+            <img src="/images/argo_env_impact.png" alt="How Argo observations feed into understanding of the ocean and climate" loading="lazy" />
+          </figure>
         </div>
       </section>
 

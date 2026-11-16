@@ -18,6 +18,7 @@ import { selectedFloatId } from './state/store.js';
 import { wireAskFloat } from './site/askFloat.js';
 import { wireDriftReplay } from './site/driftReplay.js';
 import { wireCommunity } from './site/community.js';
+import { wireListen } from './site/listen.js';
 
 export function bootCalypso() {
   const disposers = [];
@@ -29,6 +30,7 @@ export function bootCalypso() {
 
   mountInto('oa-dive-badge-mount', createDiveBadge());
   wireScrollReveal();
+  disposers.push(wireListen());
 
   // Two real videos from the Argo Program itself, click to load so
   // nothing from YouTube loads until the visitor actually wants it.
