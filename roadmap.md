@@ -11,4 +11,5 @@
 - [x] Put the Calypso portrait in the intro (machineplaying.org feel)
 - [x] Fix portrait caption wrapping
 - [x] Remove ship photo section (user preferred it gone)
+- [ ] Final checks before GitHub push (desktop, phone, listen, full screen)
 - [ ] Paper / Code links (waiting on user)
