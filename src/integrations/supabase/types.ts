@@ -19,6 +19,7 @@ export type Database = {
           answer: string
           created_at: string
           id: string
+          is_public: boolean
           question: string
           wmo: string
         }
@@ -26,6 +27,7 @@ export type Database = {
           answer: string
           created_at?: string
           id?: string
+          is_public?: boolean
           question: string
           wmo: string
         }
@@ -33,6 +35,7 @@ export type Database = {
           answer?: string
           created_at?: string
           id?: string
+          is_public?: boolean
           question?: string
           wmo?: string
         }
