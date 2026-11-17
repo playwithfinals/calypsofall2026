@@ -1322,3 +1322,14 @@ img { max-width: 100%; height: auto; }
   html, body { scroll-behavior: auto; }
   .oa-topnav { transition: none; }
 }
+
+/* Color touches */
+.oa-eyebrow { color: var(--oa-accent); opacity: 0.9; }
+.oa-how-block h3 { color: var(--oa-accent); }
+.oa-stats dd { color: var(--oa-accent); }
+.oa-abstract { background: color-mix(in srgb, var(--oa-water, var(--oa-accent)) 12%, var(--oa-paper)); }
+#oa-impact, #oa-calypso { background: color-mix(in srgb, var(--oa-warm, var(--oa-accent)) 9%, var(--oa-paper)); }
+#oa-how { background: color-mix(in srgb, var(--oa-water, var(--oa-accent)) 9%, var(--oa-paper)); }
+.oa-topnav-links a.is-active { color: var(--oa-accent); background: color-mix(in srgb, var(--oa-accent) 14%, transparent); }
+.oa-pill-solid:hover { background: var(--oa-accent); border-color: var(--oa-accent); }
+.oa-footer { color: var(--oa-accent); opacity: 0.85; }
