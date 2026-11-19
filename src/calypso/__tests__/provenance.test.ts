@@ -32,7 +32,7 @@ describe("how do we know? notes", () => {
     const text = all("surface");
     expect(text).toContain(`from float ${cold.wmo}`);
     expect(text).toContain(`from float ${warm.wmo}`);
-    const tops = floats.map((f) => f.depthProfile[0].pressureDbar);
+    const tops = floats.map((f) => f.depthProfile[0]!.pressureDbar);
     expect(text).toContain(`between ${Math.min(...tops)} and ${Math.max(...tops)} dbar`);
   });
 
@@ -44,8 +44,8 @@ describe("how do we know? notes", () => {
   });
 
   it("explains a single float's numbers from its own profile", () => {
-    const f = floats[0];
-    expect(all("temp", f)).toContain(`${f.depthProfile[0].pressureDbar} dbar down`);
+    const f = floats[0]!;
+    expect(all("temp", f)).toContain(`${f.depthProfile[0]!.pressureDbar} dbar down`);
     expect(all("depth", f)).toContain(`${f.depthProfile.length.toLocaleString("en-US")} readings`);
     expect(all("time", f)).toContain(`${f.time.slice(11, 16)} UTC`);
     const now = new Date(Date.parse(f.time) + 3 * 86400000);
@@ -75,24 +75,24 @@ describe("the popover", () => {
     const [stat, temp] = document.querySelectorAll<HTMLButtonElement>(".oa-how");
     const pop = () => document.getElementById("oa-how-pop") as HTMLElement;
 
-    stat.click();
+    stat!.click();
     expect(pop().hidden).toBe(false);
-    expect(stat.getAttribute("aria-expanded")).toBe("true");
+    expect(stat!.getAttribute("aria-expanded")).toBe("true");
     expect(pop().textContent).toContain("How do we know?");
-    stat.click();
+    stat!.click();
     expect(pop().hidden).toBe(true);
 
-    stat.click();
+    stat!.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(pop().hidden).toBe(true);
 
     // A float's own number needs a selected float.
-    temp.click();
+    temp!.click();
     expect(pop().hidden).toBe(true);
-    selectedFloatId.value = floats[0].wmo;
-    temp.click();
+    selectedFloatId.value = floats[0]!.wmo;
+    temp!.click();
     expect(pop().hidden).toBe(false);
-    selectedFloatId.value = floats[1].wmo;
+    selectedFloatId.value = floats[1]!.wmo;
     expect(pop().hidden).toBe(true);
   });
 });

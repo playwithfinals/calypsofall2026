@@ -14,10 +14,10 @@ describe("how lively a float bobs", () => {
 
   it("slows down and settles as a float goes quiet", () => {
     const [a, b, c] = ["reporting on schedule", "overdue", "gone quiet"].map((s) => BOB[s as keyof typeof BOB]);
-    expect(a.dur).toBeLessThan(b.dur);
-    expect(b.dur).toBeLessThan(c.dur);
-    expect(a.amp).toBeGreaterThan(b.amp);
-    expect(b.amp).toBeGreaterThan(c.amp);
+    expect(a!.dur).toBeLessThan(b!.dur);
+    expect(b!.dur).toBeLessThan(c!.dur);
+    expect(a!.amp).toBeGreaterThan(b!.amp);
+    expect(b!.amp).toBeGreaterThan(c!.amp);
   });
 
   it("bobs every float the same for the historical sample", () => {
