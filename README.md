@@ -7,7 +7,9 @@ sinks to 2,000 metres, rises back up measuring the water, and sends home what it
 calypso puts a recent sample of them on a map: pick a float to see what it measured, replay
 where it drifted, and click any number to see where it came from.
 
-By **Bhavishya Srivastava** and **Ankit Saha** · Fall research project, 2026.
+By **Bhavishya Srivastava** and **Ankit Saha** · Research project, junior year, Fall 2026.
+
+**Live site:** https://calypsofall2026.lovable.app · **Paper:** [calypso-paper.pdf](public/calypso-paper.pdf)
 
 ---
 
