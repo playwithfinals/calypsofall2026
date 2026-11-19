@@ -1666,3 +1666,7 @@ html, body { font-size: 18px; }
 .oa-pc-bg { fill: #fff; }
 .oa-pc-grid { stroke: #000; stroke-width: 0.5; stroke-dasharray: none; opacity: 0.1; }
 .oa-pc-frame { stroke: color-mix(in srgb, var(--oa-ink) 45%, transparent); }
+
+/* Footer waves at the very bottom, under the names. */
+.oa-footer { padding: 48px 24px 0; }
+.oa-footer-sea { position: static; height: 110px; margin: 28px -24px 0; }

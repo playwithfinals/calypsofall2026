@@ -136,13 +136,9 @@ function CalypsoPage() {
             </p>
             <p className="oa-hero-byline">Bhavishya Srivastava &middot; Ankit Saha</p>
             <nav className="oa-pills" aria-label="Project links">
-              <span
-                className="oa-pill oa-pill-soon"
-                title="Link coming soon"
-                aria-disabled="true"
-              >
-                Paper <small>soon</small>
-              </span>
+              <a className="oa-pill" href="/calypso-paper.pdf" target="_blank" rel="noopener">
+                Paper &#8599;
+              </a>
               <a
                 className="oa-pill"
                 href="https://github.com/playwithfinals/calypsofall2026"
@@ -448,13 +444,6 @@ function CalypsoPage() {
       </section>
 
       <footer className="oa-footer">
-        <div className="oa-footer-sea" aria-hidden="true">
-          <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
-            <path className="oa-wave oa-wave-1" d="M0 40 Q150 20 300 40 T600 40 T900 40 T1200 40 V120 H0Z" />
-            <path className="oa-wave oa-wave-2" d="M0 62 Q150 44 300 62 T600 62 T900 62 T1200 62 V120 H0Z" />
-            <path className="oa-wave oa-wave-3" d="M0 84 Q150 70 300 84 T600 84 T900 84 T1200 84 V120 H0Z" />
-          </svg>
-        </div>
         <p className="oa-footer-names">Bhavishya Srivastava &middot; Ankit Saha</p>
         <p className="oa-footer-meta">Research project, junior year, Fall 2026</p>
         <p>
@@ -462,6 +451,13 @@ function CalypsoPage() {
             Back to top &#8593;
           </a>
         </p>
+        <div className="oa-footer-sea" aria-hidden="true">
+          <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+            <path className="oa-wave oa-wave-1" d="M0 40 Q150 20 300 40 T600 40 T900 40 T1200 40 V120 H0Z" />
+            <path className="oa-wave oa-wave-2" d="M0 62 Q150 44 300 62 T600 62 T900 62 T1200 62 V120 H0Z" />
+            <path className="oa-wave oa-wave-3" d="M0 84 Q150 70 300 84 T600 84 T900 84 T1200 84 V120 H0Z" />
+          </svg>
+        </div>
       </footer>
     </>
   );
