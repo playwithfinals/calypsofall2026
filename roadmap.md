@@ -36,4 +36,5 @@
 - [ ] Grounding evaluation: ~100 questions over the 18 floats, with vs without float data, score numbers against the dataset
 - [ ] Updated report (authors, Lovable hosting + optional AI incl. AWS Lambda, removed tour/sound, new figures)
 - [ ] Research paper
-- [ ] Paper / Code links on the site (waiting on user)
+- [x] Code link on the site (GitHub)
+- [ ] Paper link on the site (when the paper is out)

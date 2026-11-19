@@ -143,13 +143,14 @@ function CalypsoPage() {
               >
                 Paper <small>soon</small>
               </span>
-              <span
-                className="oa-pill oa-pill-soon"
-                title="Link coming soon"
-                aria-disabled="true"
+              <a
+                className="oa-pill"
+                href="https://github.com/playwithfinals/calypsofall2026"
+                target="_blank"
+                rel="noopener"
               >
-                Code <small>soon</small>
-              </span>
+                Code &#8599;
+              </a>
               <a className="oa-pill" href="https://argo.ucsd.edu/data/" target="_blank" rel="noopener">
                 Data &#8599;
               </a>
