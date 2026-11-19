@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 // @ts-expect-error -- plain JS module from the original project
 import { getFleetStatus } from "../notes/fleetHealth.js";
-// @ts-expect-error -- plain JS module from the original project
 import { generateFieldNote } from "../notes/fieldNotes.js";
 
 const now = new Date("2026-01-31T00:00:00Z");
@@ -24,8 +23,10 @@ describe("fleet health (10-day Argo cycle)", () => {
 describe("local field note rules", () => {
   it("uses the float's own numbers and bands", () => {
     const note = generateFieldNote({ wmo: 42, time: "2019-05-01", surfaceTempC: 27, maxDepthDbar: 1800 });
-    expect(note).toContain("Float 42 has been drifting since 2019");
-    expect(note).toContain("tropically warm, at 27\u00b0C");
-    expect(note).toContain("about as deep as these floats are built to go");
+    expect(note).toContain("Float 42 last surfaced on May 1, 2019");
+    expect(note).toContain("tropically warm, at 27.0\u00b0C");
+    expect(note).toContain("1,800 dbar, about as deep as these floats are built to go.");
+    // Never claims how long a float has been drifting: that isn't in the data.
+    expect(note).not.toContain("drifting since");
   });
 });

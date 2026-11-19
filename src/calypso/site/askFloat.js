@@ -3,9 +3,9 @@ import { selectedFloatId } from '../state/store.js';
 import { requestFloatAnswer } from '../ask/askFloat.functions';
 
 const SUGGESTIONS = [
-  'what is this curve telling me?',
-  'why does it get colder so fast?',
-  'is this water salty or fresh?',
+  'What is this curve telling me?',
+  'Why does it get colder so fast?',
+  'Is this water salty or fresh?',
 ];
 
 // "Ask this float": a small conversation box under the float log.
@@ -18,15 +18,16 @@ export function wireAskFloat(host) {
   box.hidden = true;
   box.innerHTML = `
     <div class="oa-ask-head">
-      <span class="oa-ask-title">ask this float</span>
-      <span class="oa-ask-hint">answers use only what it recorded, and land in the public question log below</span>
+      <span class="oa-ask-title">Ask this float</span>
+      <button type="button" class="oa-ask-reset" hidden>Reset</button>
+      <span class="oa-ask-hint">Answers use only what it recorded. Questions are saved for this research project.</span>
     </div>
     <ol class="oa-ask-log" aria-live="polite"></ol>
     <div class="oa-ask-chips"></div>
     <form class="oa-ask-form">
       <input class="oa-ask-input" name="q" maxlength="400" autocomplete="off"
-        placeholder="why is the surface so warm here?" aria-label="Ask a question about this float" />
-      <button class="oa-ask-send" type="submit">ask</button>
+        placeholder="Why is the surface so warm here?" aria-label="Ask a question about this float" />
+      <button class="oa-ask-send" type="submit">Ask</button>
     </form>
   `;
   host.appendChild(box);
@@ -35,6 +36,7 @@ export function wireAskFloat(host) {
   const form = box.querySelector('.oa-ask-form');
   const input = box.querySelector('.oa-ask-input');
   const send = box.querySelector('.oa-ask-send');
+  const reset = box.querySelector('.oa-ask-reset');
 
   let history = [];
   let token = 0;
@@ -58,17 +60,18 @@ export function wireAskFloat(host) {
     chips.hidden = true;
     const myToken = token;
     addTurn('user', q);
-    const pending = addTurn('assistant', 'thinking about it', 'oa-ask-pending');
-    const note = document.getElementById('oa-field-note')?.textContent || '';
+    reset.hidden = false;
+    const pending = addTurn('assistant', 'Thinking about it…', 'oa-ask-pending');
     try {
       const res = await requestFloatAnswer({
-        data: { wmo: selectedFloatId.value, question: q, note, history },
+        // The server writes its own field note from the dataset, so the
+        // page's copy isn't sent.
+        data: { wmo: selectedFloatId.value, question: q, history },
       });
       if (myToken !== token) return;
       pending.classList.remove('oa-ask-pending');
       if ('answer' in res) {
         pending.textContent = res.answer;
-        if (res.saved) window.dispatchEvent(new CustomEvent('calypso:asked'));
         history = [...history, { role: 'user', text: q }, { role: 'assistant', text: res.answer }].slice(-6);
       } else {
         pending.textContent = res.error;
@@ -96,20 +99,31 @@ export function wireAskFloat(host) {
   chips.addEventListener('click', onChip);
   form.addEventListener('submit', onSubmit);
 
-  const stop = effect(() => {
-    const id = selectedFloatId.value;
+  // Start the conversation over: used by Reset, and whenever a different
+  // float is picked. A reply still on its way is ignored (token changes).
+  const clear = () => {
     token++;
     history = [];
     busy = false;
     send.disabled = false;
     log.replaceChildren();
     chips.hidden = false;
+    reset.hidden = true;
+    input.value = '';
+  };
+  const onReset = () => { clear(); input.focus(); };
+  reset.addEventListener('click', onReset);
+
+  const stop = effect(() => {
+    const id = selectedFloatId.value;
+    clear();
     box.hidden = id == null;
   });
 
   return () => {
     stop();
     chips.removeEventListener('click', onChip);
+    reset.removeEventListener('click', onReset);
     form.removeEventListener('submit', onSubmit);
     box.remove();
   };

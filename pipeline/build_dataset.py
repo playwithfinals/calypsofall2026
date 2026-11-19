@@ -15,13 +15,19 @@ WHAT THIS FILE DOES, IN ORDER:
      the exact same shape either way, so the frontend never needs to
      know or care which path ran.
 """
+import csv
+import io
 import time
 import json
+import urllib.parse
+import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
 import argopy
+
+from fingerprint import fingerprint
 
 # ---------------------------------------------------------------------------
 # CONFIG -- the knobs you're most likely to want to turn.
@@ -114,6 +120,38 @@ def _extract_trajectory(full_ds, wmo):
     return points
 
 
+ERDDAP_TABLE = "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv"
+TRACK_DAYS = 160  # ~16 cycles at the 10-day rhythm, so MAX_TRAJECTORY_POINTS can fill
+
+
+def _fetch_track(wmo):
+    """The live regional query only covers the last RECENT_DAYS, which is
+    just 1-4 surface fixes per float. Section 5.3.2 of the report keeps a
+    float's last fifteen cycles, so this asks the same ERDDAP server for
+    this one float's recent positions only (no profiles, a few KB), one
+    row per cycle, oldest first. Returns [] on any failure so the caller
+    keeps the shorter track instead of losing the float."""
+    start = (date.today() - timedelta(days=TRACK_DAYS)).isoformat()
+    query = (
+        "cycle_number,time,latitude,longitude"
+        f'&platform_number="{int(wmo)}"&time>={start}T00:00:00Z&distinct()'
+    )
+    url = f"{ERDDAP_TABLE}?{urllib.parse.quote(query, safe='=&,()')}"
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r:
+            rows = list(csv.reader(io.StringIO(r.read().decode("utf-8"))))[2:]
+    except Exception as e:
+        print(f"    track {int(wmo)} failed — {type(e).__name__}: {e}")
+        return []
+    by_cycle = {}
+    for cyc, t, lat, lon in rows:
+        try:
+            by_cycle[int(cyc)] = {"lat": round(float(lat), 3), "lon": round(float(lon), 3), "time": t}
+        except ValueError:
+            continue
+    return [by_cycle[c] for c in sorted(by_cycle)][-MAX_TRAJECTORY_POINTS:]
+
+
 def _extract_profile(full_ds, prof, wmo):
     """Turns one float's xarray profile data into the plain dict the
     frontend expects. `prof` is this float's LATEST cycle only (used
@@ -169,8 +207,11 @@ def _fetch_region_once(region_name, lon_range, lat_range):
 
         result = _extract_profile(sub, prof, wmo)
         if result:
+            track = _fetch_track(wmo)
+            if len(track) > len(result["trajectory"]):
+                result["trajectory"] = track
             floats.append(result)
-            print(f"    ok   {int(wmo)}  ({region_name})")
+            print(f"    ok   {int(wmo)}  ({region_name}, {len(result['trajectory'])} fixes)")
 
     if not floats:
         raise RuntimeError(f"{region_name} query succeeded but returned zero usable profiles")
@@ -219,7 +260,13 @@ def fetch_live():
 # file download vs. a query API) -- query APIs are typically the more
 # heavily bot-protected of the two, so this is worth trying as a
 # real second live attempt, not just a duplicate of the first one.
-GDAC_DIRECT_WMOS = [2901623, 4901079, 1900857, 3902131, 5900865]
+#
+# One float per basin, all confirmed reporting on 2026-11-18. The
+# previous list (2901623, 4901079, ...) had stopped reporting in
+# 2015-2019, so these tiers would have labeled decade-old data "live".
+# Floats die after 4-5 years: refresh this list from a successful
+# ERDDAP run now and then.
+GDAC_DIRECT_WMOS = [1902111, 1902649, 1901929, 1902468, 1901762, 1902808]
 
 
 def fetch_live_gdac_direct():
@@ -324,6 +371,35 @@ def fetch_fallback():
     return floats
 
 
+GDAC_META_INDEX = "https://data-argo.ifremer.fr/ar_index_global_meta.txt.gz"
+
+
+def _attach_dac(floats):
+    """Adds each float's Data Assembly Centre (the national centre that
+    processes its data, e.g. 'aoml' for NOAA in the USA) from the GDAC's
+    own public metadata index, one small download (~170 KB). The site
+    uses it to say exactly where a robot's data comes from and to link
+    to its file folder on the GDAC. Leaves floats unchanged on failure."""
+    import gzip
+    try:
+        with urllib.request.urlopen(GDAC_META_INDEX, timeout=60) as r:
+            text = gzip.decompress(r.read()).decode("utf-8", "replace")
+    except Exception as e:
+        print(f"  DAC lookup skipped — {type(e).__name__}: {e}")
+        return
+    dac_by_wmo = {}
+    for line in text.splitlines():
+        if line.startswith("#") or "/" not in line:
+            continue
+        parts = line.split(",")[0].split("/")
+        if len(parts) >= 2 and parts[1].isdigit():
+            dac_by_wmo[int(parts[1])] = parts[0]
+    for f in floats:
+        if f["wmo"] in dac_by_wmo:
+            f["dac"] = dac_by_wmo[f["wmo"]]
+    print(f"  DAC known for {sum('dac' in f for f in floats)} of {len(floats)} floats")
+
+
 # ---------------------------------------------------------------------------
 # ENTRY POINT
 # ---------------------------------------------------------------------------
@@ -347,10 +423,15 @@ def main():
                 floats = fetch_fallback()
                 source = "bundled reference sample"
 
+    _attach_dac(floats)
+
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps({
         "source": source,
         "generated_at": date.today().isoformat(),
+        # SHA-256 of the floats list, so the bundled file can be checked
+        # later with: python fingerprint.py
+        "sha256": fingerprint(floats),
         "floats": floats,
     }, indent=2))
     print(f"\nwrote {len(floats)} real profiles from {source} -> {OUT_PATH}")

@@ -1,0 +1,14 @@
+# Weekly checks for known-vulnerable dependencies (site and data pipeline).
+# Takes effect once the repo is on GitHub with Dependabot enabled.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "pip"
+    directory: "/pipeline"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

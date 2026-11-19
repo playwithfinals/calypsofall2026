@@ -1,0 +1,82 @@
+{
+  "provider": "dry",
+  "model": "perfect-reader",
+  "dataset": {
+    "generated_at": "2026-11-18",
+    "sha256": "38a1dc2b235d20dd40d03353b43aa9f7011b21000897f6c31c0e09229c2a22bc"
+  },
+  "run_date": "2026-11-19",
+  "by_condition": {
+    "none": {
+      "answered": 144,
+      "accuracy_pct": 0,
+      "strict_accuracy_pct": 0,
+      "unsupported_number_rate_pct": 0,
+      "answers_with_unsupported_number_pct": 0
+    },
+    "old": {
+      "answered": 144,
+      "accuracy_pct": 56.3,
+      "strict_accuracy_pct": 56.3,
+      "unsupported_number_rate_pct": 0,
+      "answers_with_unsupported_number_pct": 0
+    },
+    "new": {
+      "answered": 144,
+      "accuracy_pct": 100,
+      "strict_accuracy_pct": 100,
+      "unsupported_number_rate_pct": 0,
+      "answers_with_unsupported_number_pct": 0
+    }
+  },
+  "by_question": {
+    "surfaceT": {
+      "label": "Temperature nearest the surface",
+      "none": "0/18",
+      "old": "18/18",
+      "new": "18/18"
+    },
+    "deepestP": {
+      "label": "Deepest reading (pressure)",
+      "none": "0/18",
+      "old": "18/18",
+      "new": "18/18"
+    },
+    "warmT": {
+      "label": "Warmest temperature",
+      "none": "0/18",
+      "old": "3/18",
+      "new": "18/18"
+    },
+    "warmP": {
+      "label": "Depth of the warmest reading",
+      "none": "0/18",
+      "old": "2/18",
+      "new": "18/18"
+    },
+    "coldT": {
+      "label": "Coldest temperature",
+      "none": "0/18",
+      "old": "14/18",
+      "new": "18/18"
+    },
+    "coldP": {
+      "label": "Depth of the coldest reading",
+      "none": "0/18",
+      "old": "13/18",
+      "new": "18/18"
+    },
+    "saltyS": {
+      "label": "Highest salinity",
+      "none": "0/18",
+      "old": "8/18",
+      "new": "18/18"
+    },
+    "freshS": {
+      "label": "Lowest salinity",
+      "none": "0/18",
+      "old": "5/18",
+      "new": "18/18"
+    }
+  }
+}

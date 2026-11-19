@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 
 import { bootCalypso } from "@/calypso/boot";
 
-const TITLE = "calypso, a live map of real ocean floats";
+const TITLE = "calypso: provenance-aware exploration of the Argo float network";
 const DESCRIPTION =
-  "A real time map of Argo ocean floats. See exactly how these robots measure the ocean, then explore real data from them yourself.";
+  "An interactive map of Argo ocean floats. Select a float to see its latest temperature and salinity measurements, its recent drift, and where each number came from.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -23,13 +23,13 @@ export const Route = createFileRoute("/")({
   component: CalypsoPage,
 });
 
-// Sticky nav: section id + label, in reading order.
-const NAV: Array<{ id: string; label: string }> = [
-  { id: "oa-atlas", label: "Map" },
-  { id: "oa-community", label: "Questions" },
-  { id: "oa-mechanism", label: "How floats work" },
-  { id: "oa-impact", label: "Why it matters" },
-  { id: "oa-calypso", label: "About" },
+// Sticky nav: section id + label, in reading order. `short` is what
+// phones show, so all four fit without scrolling.
+const NAV: Array<{ id: string; label: string; short: string }> = [
+  { id: "oa-atlas", label: "Map", short: "Map" },
+  { id: "oa-mechanism", label: "How a float works", short: "Floats" },
+  { id: "oa-impact", label: "Why it matters", short: "Why" },
+  { id: "oa-how", label: "Methods", short: "Methods" },
 ];
 
 function useStickyNav() {
@@ -74,7 +74,7 @@ function useStickyNav() {
 }
 
 function CalypsoPage() {
-  // The map, panel, sound, and scroll animation are the original
+  // The map, panel and scroll animation are the original
   // DOM modules; they attach to this markup once it is in the browser.
   useEffect(() => bootCalypso(), []);
 
@@ -99,7 +99,10 @@ function CalypsoPage() {
               className={active === n.id ? "is-active" : undefined}
               aria-current={active === n.id ? "true" : undefined}
             >
-              {n.label}
+              <span className="oa-nav-long">{n.label}</span>
+              <span className="oa-nav-short" aria-hidden="true">
+                {n.short}
+              </span>
             </a>
           ))}
         </div>
@@ -117,20 +120,21 @@ function CalypsoPage() {
           <div className="oa-hero-text">
             <p className="oa-hero-kicker">
               <span className="oa-hero-dot" aria-hidden="true"></span>
-              fall research project &middot; junior year
+              Research project, junior year, Fall 2026
             </p>
             <h1 className="oa-hero-title">
               <em>calypso</em>
               <span className="oa-hero-sub">
-                provenance-aware exploration of the global Argo float network
+                Provenance-aware exploration of the global Argo float network
               </span>
             </h1>
             <p className="oa-hero-lede">
-              Right now, thousands of robots are alone in the deep, quietly measuring an ocean none
-              of us can see. This is a live map of what a handful of them actually recorded, and an
-              honest account of where every number came from.
+              Thousands of small robots drift through the ocean. Every ten days each one sinks to
+              2,000 metres, rises back up measuring the water, and sends home what it found. This is
+              a map of a few of them, built only from what they measured, with the source of every
+              number one click away.
             </p>
-            <p className="oa-hero-byline">Bhavishya Srivastava</p>
+            <p className="oa-hero-byline">Bhavishya Srivastava &middot; Ankit Saha</p>
             <nav className="oa-pills" aria-label="Project links">
               <span
                 className="oa-pill oa-pill-soon"
@@ -185,29 +189,30 @@ function CalypsoPage() {
         <div className="oa-section-inner">
           <span className="oa-eyebrow">ABSTRACT</span>
           <p className="oa-abstract-lede">
-            calypso is a live map of Argo floats, robots that drift through the open ocean and
-            measure temperature and salinity on their way up from as deep as 2,000 meters. Click a
-            float to read what it recorded, scrub its real drift across the sea, or ask it a
-            question. Every answer is built only from that one float&rsquo;s own numbers, and the
-            page tells you where each number came from.
+            Argo is a fleet of robotic floats measuring how warm and how salty the top 2,000 metres
+            of the ocean are. The data are free, but hard to read unless you are an oceanographer.
+            This site puts a recent sample on a map. Pick a float to see what it measured on its way
+            up, replay where it drifted over the past few months, or ask it a question. Answers use only that float&rsquo;s
+            own numbers, and every number shows where it came from.
           </p>
           <p className="oa-abstract-aside">
-            New to Argo floats? Start with the map, or{" "}
-            <a href="#oa-mechanism">jump to how one works</a>.
+            New to Argo? <a href="#oa-mechanism">See how a float works</a>.
           </p>
         </div>
       </section>
 
       <section id="oa-atlas" className="oa-section oa-atlas-section">
         <div className="oa-atlas-head">
-          <span className="oa-eyebrow">PLATE I &middot; THE LIVE MAP</span>
-          <h2>go poke a float</h2>
+          <span className="oa-eyebrow">THE MAP</span>
+          <h2>Pick a float</h2>
           <p>
-            Every dot is one real robot. Click one and read what it actually measured on the way
-            up. Drag to pan, scroll to zoom, and hit the corner button for the big view.
+            Each dot is a float, sitting where it last came up. Blue ones found cold water at the
+            surface, orange ones warm. The ones that reported recently bob a little faster. Click a
+            dot to see what it measured, and click any number
+            to see where it came from.
+            Drag to move around, scroll to zoom, and use the corner button for full screen.
           </p>
         </div>
-        <dl id="oa-stats" className="oa-stats"></dl>
         <div className="oa-map-window">
           <div id="map"></div>
           <div id="oa-map-ui" className="oa-map-ui"></div>
@@ -219,59 +224,49 @@ function CalypsoPage() {
           >
             {"\u2725"}
           </button>
+          <button
+            type="button"
+            className="oa-map-reset"
+            title="Reset the map"
+            aria-label="Reset the map: show the whole world and close the float details"
+            onClick={() => window.dispatchEvent(new Event("calypso:map-reset"))}
+          >
+            {"\u21ba"}
+          </button>
         </div>
+        {/* About this data: small numbers under the map, each clickable. */}
+        <dl id="oa-stats" className="oa-stats oa-stats-under"></dl>
         <aside id="oa-inspector" className="oa-inspector" aria-live="polite">
           <p className="oa-inspector-empty">
-            <span aria-hidden="true">&#8593;</span> pick any float on the map and its log shows up
-            here
+            <span aria-hidden="true">&#8593;</span> Pick a float on the map and its readings
+            show up here.
           </p>
         </aside>
       </section>
 
-      <section id="oa-community" className="oa-section">
-        <div className="oa-section-inner">
-          <span className="oa-eyebrow">PLATE II &middot; THE QUESTION LOG</span>
-          <h2>what people asked the floats</h2>
-          <p>
-            Every question anyone asks a float ends up here, with the answer it got, for everyone
-            to read. The answers only ever use what that one float actually recorded. Tap a float
-            number to jump to it on the map.
-          </p>
-          <p className="oa-howto">
-            A question is anything you type to a selected float, like{" "}
-            <em>&ldquo;how warm was the surface water when you last surfaced?&rdquo;</em>
-          </p>
-          <div id="oa-community-mount" className="oa-community"></div>
-        </div>
-      </section>
-
       <section id="oa-mechanism" className="oa-section">
         <div className="oa-section-inner">
-          <span className="oa-eyebrow">PLATE III &middot; HOW ARGO FLOATS WORK</span>
-          <h2>a simple machine, doing something remarkable</h2>
+          <span className="oa-eyebrow">HOW A FLOAT WORKS</span>
+          <h2>No engine, just a bag of oil</h2>
           <p>
-            An Argo float is a real, physical robot, a bit taller than a fire hydrant. It carries a
-            battery pack, a hydraulic pump, and an internal reservoir connected to an external
-            bladder. To sink, the pump draws fluid out of the bladder into the reservoir, making the
-            float slightly denser than the surrounding water. To rise, it pumps fluid back out into
-            the bladder, making the float buoyant again. That is the entire mechanism, no engine, no
-            propeller, just carefully controlled buoyancy.
+            A float has no engine and no propeller. Inside is a battery, a pump and a tank of oil.
+            Outside is a bag, called a bladder, about the size of a large grapefruit. Pump the oil
+            out into the bag and the float gets a little bigger without getting heavier, so it
+            rises. Pump it back in and the float shrinks, gets denser than the water, and sinks.
           </p>
           <p>
-            Each float repeats the same real cycle roughly every ten days. It sinks to a drifting
-            depth, moves with the current for about ten days, then descends further before rising
-            back to the surface while its sensors record temperature and salinity the entire way up.
-            Once it reaches the surface it transmits that data by satellite, then sinks again to
-            start the next cycle.
+            Every ten days it does the same loop. It sinks to about 1,000 metres and drifts there
+            for nine days. Then it drops to 2,000 metres and slowly rises, measuring the
+            water&rsquo;s temperature, its saltiness (salinity, worked out from how well the water
+            conducts electricity) and the pressure, which tells it how deep it is. One trip up is called a <em>profile</em>. At the surface it sends the profile
+            home by satellite, then sinks again.
           </p>
           <figure className="oa-plate">
-            <img
-              src="/images/argo_cycle_diagram.png"
-              alt="Diagram of the Argo float cycle: descent to parking depth, ten day drift, deeper descent, profiling ascent, and satellite transmission at the surface"
-              loading="lazy"
-            />
+            <div id="oa-cycle-anim" className="oa-cycle-anim"></div>
             <figcaption>
-              <span>Fig. 1</span> The ten day cycle. Park, drift, dive, rise, phone home, repeat.
+              The ten-day loop. As the float rises it measures temperature and salinity, drawn in on
+              the right. Based on the Argo cycle diagram by Thomas Haessig.
+              <span className="oa-phone-only"> Swipe the figure sideways to see all of it.</span>
             </figcaption>
           </figure>
           <div id="oa-video-mount" className="oa-video-grid"></div>
@@ -287,21 +282,22 @@ function CalypsoPage() {
 
       <section id="oa-impact" className="oa-section">
         <div className="oa-section-inner">
-          <span className="oa-eyebrow">WHY ANY OF THIS MATTERS</span>
-          <h2>what all those profiles add up to</h2>
+          <span className="oa-eyebrow">WHY IT MATTERS</span>
+          <h2>One profile is a snapshot</h2>
           <p>
-            One float is a curiosity. Thousands of them, every ten days, for twenty plus years, is
-            how we know how much heat the ocean is soaking up.
+            A single profile tells you about one spot on one day. Put thousands together, every ten
+            days since the early 2000s, and you can watch the ocean change, including how much heat
+            it is soaking up.
           </p>
           <figure className="oa-plate">
             <img
               src="/images/argo_env_impact.png"
-              alt="How Argo observations feed into understanding of the ocean and climate"
+              alt="Infographic on the environmental impacts of Argo floats, from manufacturing and deployment to the end of a float's life on the seafloor"
               loading="lazy"
             />
             <figcaption>
-              <span>Fig. 2</span> How float observations feed into our understanding of the ocean
-              and climate.
+              The other side: what a float costs the ocean, from the factory to
+              the seafloor. Infographic by Euro-Argo ERIC (infographics: Thomas Haessig).
             </figcaption>
           </figure>
         </div>
@@ -310,46 +306,42 @@ function CalypsoPage() {
       <section id="oa-background" className="oa-section">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">THE PROGRAM</span>
-          <h2>a real, global effort</h2>
+          <h2>A fleet, shared by everyone</h2>
           <p>
-            Argo is a real international program: roughly 3,800 free drifting floats spread across
-            the world's oceans right now, each one measuring temperature and salinity down to 2,000
-            meters (
+            Argo is run by many countries together. About 3,800 floats are out there at any time,
+            each measuring down to 2,000 metres (
             <a href="https://sealevel.nasa.gov/missions/argo" target="_blank" rel="noopener">
               NASA Sea Level
             </a>
-            ). They have been going in the water since 2000, and everything they record gets shared
-            publicly within hours, no delay, no gatekeeping (
-            <a href="https://argo.ucsd.edu" target="_blank" rel="noopener">
+            ). The first ones went in the water in 2000, and most of what they measure is public
+            within 12 hours (
+            <a href="https://argo.ucsd.edu/about/" target="_blank" rel="noopener">
               the Argo Program, Scripps/UCSD
             </a>
             ).
           </p>
           <p className="oa-fun-fact">
-            Even the shape of the program has a real story behind it. <em>Argo</em> is a nod to
-            Greek mythology: the floats work alongside satellites named <em>Jason</em>, the same way
-            the ship <em>Argo</em> once carried Jason on his voyage for the Golden Fleece.
+            The name is a nod to Greek myth. Argo floats work alongside the <em>Jason</em>{" "}
+            satellites, which measure sea level from space, the way the ship <em>Argo</em> carried
+            Jason on his hunt for the Golden Fleece.
           </p>
         </div>
       </section>
 
       <section id="oa-calypso" className="oa-section">
         <div className="oa-section-inner">
-          <span className="oa-eyebrow">WHY CALYPSO</span>
-          <h2 className="oa-calypso-heading">she who conceals</h2>
+          <span className="oa-eyebrow">THE NAME</span>
+          <h2 className="oa-calypso-heading">She who conceals</h2>
           <p>
-            Quick tangent, because this one is genuinely worth it. The project is named calypso,
-            after the nymph from <em>The Odyssey</em> who keeps Odysseus on her island for seven
-            years (that is her, up at the top of the page). Her name comes from the Greek{" "}
-            <em>kalyptein</em>, meaning to conceal. So calypso, literally, means she who hides
-            things. Which tracks. The ocean hides almost everything happening beneath its surface,
-            and this whole project exists because a fleet of quiet, patient robots keep bringing a
-            little of that back into view.
+            The project is named after Calypso, the nymph in Homer&rsquo;s <em>Odyssey</em> who keeps
+            Odysseus on her island for seven years (that&rsquo;s her at the top of the page, painted by Jan
+            Styka). Her name comes from the Greek <em>kalyptein</em>, to hide, so it roughly means
+            &ldquo;she who conceals&rdquo;. The ocean hides almost everything below its surface.
+            Floats are one of the few ways we get to look.
           </p>
           <p>
-            There is a detail in the myth that fits by accident. Calypso is the daughter of Atlas,
-            the titan who holds up the sky. This project started life as an ocean atlas. Read into
-            that however you want.
+            In the <em>Odyssey</em> she is also the daughter of Atlas, and this project started
+            out as an ocean atlas.
           </p>
           <p className="oa-calypso-source">
             Source:{" "}
@@ -367,76 +359,106 @@ function CalypsoPage() {
 
       <section id="oa-how" className="oa-section">
         <div className="oa-section-inner">
-          <span className="oa-eyebrow">HOW THIS SITE ACTUALLY WORKS</span>
-          <h2>nothing here is smoke and mirrors</h2>
+          <span className="oa-eyebrow">METHODS</span>
+          <h2>Where the numbers come from</h2>
 
           <div className="oa-how-block">
-            <h3>the data</h3>
+            <h3>The data</h3>
             <p>
-              Every float on this map is real. The pipeline behind it tries live ocean data servers
-              first, spread across several real ocean basins so the fleet you see is not clustered
-              in one corner of the planet. If the live servers are not reachable, it falls back to a
-              saved, verified real dataset, never to made up numbers.
+              Every float here comes from the public Argo servers. A script asks Ifremer&rsquo;s ERDDAP server for up to three
+              floats per ocean region that reported in the last 30 days, across six regions, so the
+              map isn&rsquo;t all one corner of the world. If that server is down it tries two
+              backups, then a saved sample of older floats. It never makes data up, and it writes
+              down which server answered plus a fingerprint (SHA-256), so anyone can check the data
+              later.
             </p>
             <p id="oa-data-status" className="oa-data-status"></p>
           </div>
 
           <div className="oa-how-block">
-            <h3>the field notes</h3>
+            <h3>Notes and questions</h3>
             <p>
-              The field note under each float is written from that float&rsquo;s own real numbers:
-              its temperature, its depth, how long it has been drifting. When the language model is
-              available, those same numbers are sent to it and it writes the note in this voice.
-              When it is not, a small, transparent set of rules writes the note instead. Either way,
-              nothing is ever invented that the float did not actually record.
+              The note under each float is written from four of its numbers: its ID, its temperature
+              near the surface, its deepest reading and the date. If a language model is available
+              it gets just those; if not, a few simple rules write the note. Questions work the same
+              way: the model only sees that one float&rsquo;s measurements. It is told to stick to
+              them, but language models can still slip, so double-check anything important.
             </p>
           </div>
 
           <div className="oa-how-block">
-            <h3>what this map can&rsquo;t tell you</h3>
+            <h3>What it can&rsquo;t tell you</h3>
             <ul className="oa-limits">
               <li>
-                It shows a handful of floats, not the whole network of roughly 3,800. It is a
-                sample, so do not read it as a census of the ocean.
+                It&rsquo;s a small sample of floats, not all 3,800, so it isn&rsquo;t a census of the
+                ocean.
               </li>
               <li>
-                When the live servers are down, you are looking at a saved snapshot, not this
+                It&rsquo;s as fresh as the last time the script ran (date above), not live to the
                 minute.
               </li>
               <li>
-                A field note describes one float&rsquo;s readings. One float cannot show a climate
-                trend.
+                A note describes one float on one day. One float can&rsquo;t show a climate trend.
               </li>
               <li>
-                A drift replay joins real satellite fixes. Where the float actually went between two
-                fixes was not measured.
+                Drift lines are straight between surface positions. Nobody measured the path in
+                between.
               </li>
             </ul>
           </div>
 
           <div className="oa-how-block">
-            <h3>the sources</h3>
+            <h3>Privacy</h3>
+            <p>
+              No accounts, cookies, ads or trackers, and the fonts come from this site. Your browser
+              keeps one thing on your device: the short float summaries it already loaded.
+              Questions you ask go to the language model, then get saved for this project with no
+              name or details about you. Nobody else sees them on the site.
+            </p>
+          </div>
+
+          <div className="oa-how-block">
+            <h3>Sources</h3>
             <p className="oa-citations">
-              The float accuracy figures and the ten day reporting cycle this project relies on come
-              from real, peer reviewed sources: Roemmich et al. (2009),{" "}
+              Accuracy figures and the ten-day cycle come from Roemmich et al. (2009),{" "}
               <a href="https://doi.org/10.5670/oceanog.2009.36" target="_blank" rel="noopener">
                 "The Argo Program: Observing the Global Ocean with Profiling Floats,"
               </a>{" "}
-              Oceanography 22(2), and Wong et al. (2020),{" "}
+              Oceanography 22(2); Wong et al. (2020),{" "}
               <a href="https://doi.org/10.3389/fmars.2020.00700" target="_blank" rel="noopener">
                 "Argo Data 1999-2019,"
               </a>{" "}
-              Frontiers in Marine Science 7:700.
+              Frontiers in Marine Science 7:700; and the Argo Program&rsquo;s{" "}
+              <a href="https://argo.ucsd.edu/data/data-faq/" target="_blank" rel="noopener">
+                data FAQ
+              </a>
+              .
+            </p>
+            <p className="oa-citations">
+              The float data were collected and made freely available by the International Argo
+              Program and the national programs that contribute to it (
+              <a href="https://doi.org/10.17882/42182" target="_blank" rel="noopener">
+                Argo GDAC, doi:10.17882/42182
+              </a>
+              ).
             </p>
           </div>
         </div>
       </section>
 
       <footer className="oa-footer">
-        <p>Bhavishya Srivastava &middot; Fall 2026</p>
+        <div className="oa-footer-sea" aria-hidden="true">
+          <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+            <path className="oa-wave oa-wave-1" d="M0 40 Q150 20 300 40 T600 40 T900 40 T1200 40 V120 H0Z" />
+            <path className="oa-wave oa-wave-2" d="M0 62 Q150 44 300 62 T600 62 T900 62 T1200 62 V120 H0Z" />
+            <path className="oa-wave oa-wave-3" d="M0 84 Q150 70 300 84 T600 84 T900 84 T1200 84 V120 H0Z" />
+          </svg>
+        </div>
+        <p className="oa-footer-names">Bhavishya Srivastava &middot; Ankit Saha</p>
+        <p className="oa-footer-meta">Research project, junior year, Fall 2026</p>
         <p>
           <a href="#oa-threshold" className="oa-backtop">
-            back to top &#8593;
+            Back to top &#8593;
           </a>
         </p>
       </footer>

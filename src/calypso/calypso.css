@@ -1,3 +1,55 @@
+/* Commissioner and Fraunces, self-hosted from public/fonts (SIL Open Font
+   License) so the page makes no request to Google on load. Latin and
+   Latin Extended only. */
+@font-face {
+  font-family: 'Commissioner';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/commissioner-normal-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Commissioner';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/commissioner-normal-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-normal-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-normal-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* Real Latin Modern, the same font family used to typeset the
    project's own written report, converted from the actual OTF files
    in a real LaTeX distribution rather than approximated. Headings
@@ -73,87 +125,13 @@ code {
   content: '\00B7\00A0\00A0'; /* a middle dot, not an em dash */
 }
 
-/* The threshold — quiet, dark, one line, one button. Deliberately
-   not a generic hero banner: this is the one moment before any real
-   content, so it earns being different from every section after it. */
-.oa-threshold {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  background: var(--oa-ink);
-  color: var(--oa-paper);
-  text-align: center;
-  padding: 0 24px;
-}
-
-.oa-threshold-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--oa-warm);
-  animation: oa-drift 4s ease-in-out infinite;
-}
-
-@keyframes oa-drift {
-  0%, 100% { transform: translateX(-30px); opacity: 0.5; }
-  50% { transform: translateX(30px); opacity: 1; }
-}
-
-.oa-threshold-line {
-  max-width: 32ch;
-  font-size: 18px;
-  font-style: italic;
-  opacity: 0.9;
-}
-
-.oa-dive-btn {
-  font: inherit;
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  text-transform: lowercase;
-  color: inherit;
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  padding: 10px 22px;
-  cursor: pointer;
-  transition: opacity 200ms ease, transform 150ms ease;
-}
-
-.oa-dive-btn:hover {
-  opacity: 0.7;
-}
-
 /* One real tactile press state, shared across every button on the
    site instead of duplicated per button class — press anything and
    it visibly compresses, a small but genuine "this responded to you"
    signal. Transform, not opacity, so it composes cleanly with
    whatever else a given button already animates. */
-.oa-dive-btn:active,
-.oa-fullscreen-btn:active,
-.oa-sound-toggle:active,
-.oa-tour-launch:active,
-.oa-tour-actions button:active {
+.oa-fullscreen-btn:active {
   transform: scale(0.94);
-}
-
-/* The dual-path choice at the top of the orientation section —
-   explore freely, or take the guided tour. Both real, equal weight,
-   the visitor picks. */
-.oa-path-choice {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 24px;
-}
-
-.oa-dive-btn-secondary {
-  background: var(--oa-ink);
-  color: var(--oa-paper);
-  border-color: var(--oa-ink);
 }
 
 /* The honest data-source line, right under the pipeline diagram —
@@ -162,29 +140,6 @@ code {
   font-size: 12px;
   opacity: 0.65;
   margin: 4px 0 20px;
-}
-
-.oa-pipeline-diagram {
-  display: block;
-  width: 100%;
-  max-width: 560px;
-  margin: 20px 0;
-}
-
-.oa-dive-badge {
-  color: var(--oa-paper);
-  animation: oa-spin 14s linear infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.oa-dive-badge text {
-  fill: currentColor;
-  opacity: 0.75;
-}
-
-@keyframes oa-spin {
-  to { transform: rotate(360deg); }
 }
 
 /* Every non-threshold section shares the same rhythm — generous
@@ -335,115 +290,6 @@ code {
   color: inherit;
 }
 
-/* Sound toggle — fixed, always reachable, clearly labeled with its
-   current state (never a silent icon-only guess). Off by default. */
-.oa-sound-toggle {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 100;
-  font: inherit;
-  font-size: 12px;
-  color: var(--oa-ink);
-  background: var(--oa-paper);
-  border: 1px solid var(--oa-ink);
-  border-radius: 999px;
-  padding: 8px 16px;
-  cursor: pointer;
-  transition: transform 150ms ease;
-}
-
-/* The spotlight scrim itself is invisible -- box-shadow on the hole
-   below is what actually darkens everything else. This is a real,
-   common technique for exactly this "dim everything but one spot"
-   effect (used by most JS tour/onboarding libraries), not something
-   custom-built from scratch. */
-.oa-tour-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 60;
-  overflow: hidden;
-  border-radius: inherit;
-}
-
-.oa-spotlight-hole {
-  position: absolute;
-  border-radius: 10px;
-  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--oa-ink) 55%, transparent);
-  transition: left 400ms ease, top 400ms ease, width 400ms ease, height 400ms ease;
-  pointer-events: none;
-}
-
-.oa-spotlight-enter {
-  animation: oa-spotlight-pulse 700ms ease-out 1;
-}
-
-@keyframes oa-spotlight-pulse {
-  0% { outline: 3px solid color-mix(in srgb, var(--oa-accent) 70%, transparent); outline-offset: 6px; }
-  100% { outline: 3px solid transparent; outline-offset: 0; }
-}
-
-.oa-tour-caption {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  z-index: 61;
-  max-width: min(320px, calc(100% - 32px));
-  background: var(--oa-paper);
-  border: 1px solid var(--oa-accent);
-  border-radius: 8px;
-  padding: 12px 16px;
-  font-size: 13px;
-}
-
-.oa-tour-caption-text {
-  margin-bottom: 8px;
-}
-
-.oa-tour-caption-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.oa-tour-progress {
-  font-size: 11px;
-  opacity: 0.6;
-}
-
-.oa-tour-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.oa-tour-actions button {
-  font: inherit;
-  font-size: 12px;
-  border: 1px solid var(--oa-accent);
-  background: transparent;
-  color: var(--oa-ink);
-  border-radius: 999px;
-  padding: 4px 12px;
-  cursor: pointer;
-  transition: transform 150ms ease;
-}
-
-.oa-tour-launch {
-  display: block;
-  margin: 16px auto 0;
-  font: inherit;
-  font-size: 12px;
-  color: var(--oa-ink);
-  background: transparent;
-  border: 1px solid var(--oa-ink);
-  border-radius: 999px;
-  padding: 8px 18px;
-  cursor: pointer;
-  transition: transform 150ms ease;
-}
-
 .oa-note-source {
   margin-top: 6px;
   font-size: 10px;
@@ -451,25 +297,6 @@ code {
   cursor: help;
   text-decoration: underline dotted;
   text-underline-offset: 2px;
-}
-
-/* The one earned callback — fades in quietly, doesn't demand
-   attention, never repeats once it's said its one thing. */
-.oa-insight {
-  max-width: 60ch;
-  margin: 16px auto 0;
-  padding: 10px 16px;
-  font-size: 13px;
-  font-style: italic;
-  text-align: center;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 800ms ease, transform 800ms ease;
-}
-
-.oa-insight-visible {
-  opacity: 0.85;
-  transform: translateY(0);
 }
 
 /* Depth slider — sits over the map, top-left, same restrained
@@ -554,14 +381,6 @@ code {
   max-width: 220px;
 }
 
-/* One soft breath when a ring first appears — settles immediately
-   after, never loops, never distracts from the map itself. */
-.oa-ring-pulse {
-  animation: oa-pulse 600ms ease-out 1;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
 /* Markers materialize with a small bounce on map (re)build, staggered
    per float via animation-delay set in JS. A slight overshoot
    (cubic-bezier) reads as "arriving," not "loading." */
@@ -589,12 +408,6 @@ code {
   transform: translateY(0);
 }
 
-@keyframes oa-pulse {
-  0% { transform: scale(0.7); opacity: 0.3; }
-  60% { transform: scale(1.15); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
 /* The one line shown while coastline data loads, instead of a blank
    flash. Removed the instant the real map is ready. */
 .oa-loading {
@@ -618,26 +431,6 @@ code {
 
 .oa-trajectory {
   transition: opacity 400ms ease;
-}
-
-/* The float anatomy diagram, real and courtesy credited, shown at
-   full clarity, no color treatment, since it is a technical figure
-   people need to actually read, not a mood piece. */
-.oa-mechanism-figure {
-  display: block;
-  width: 100%;
-  max-width: 340px;
-  margin: 24px auto 8px;
-  border-radius: 8px;
-  border: 1px solid var(--oa-ink);
-}
-
-.oa-mechanism-caption {
-  text-align: center;
-  font-size: 11px;
-  font-style: italic;
-  opacity: 0.6;
-  margin: 0 0 24px;
 }
 
 /* Two real videos, click to load, side by side on wide screens and
@@ -886,11 +679,6 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
   line-height: 1.5;
   opacity: 0.7;
 }
-.oa-plate figcaption span {
-  font-family: 'Fraunces', Georgia, serif;
-  font-style: italic;
-  margin-right: 6px;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .oa-hero *, .oa-hero-dot { animation: none !important; }
@@ -1105,59 +893,17 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 }
 .oa-drift-ghost { fill: none; stroke: var(--oa-ink); stroke-width: 1; opacity: 0.18; stroke-dasharray: 2 3; }
 .oa-drift-trail { fill: none; stroke: var(--oa-ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.oa-drift-trail-anim { transition: stroke-dashoffset 1200ms cubic-bezier(.4,.1,.2,1); }
+
 .oa-drift-fix { fill: var(--oa-ink); opacity: 0.35; }
 .oa-drift-start { fill: var(--oa-paper); stroke: var(--oa-ink); stroke-width: 1.2; }
 .oa-drift-dot { fill: var(--oa-warm); transition: cx 240ms ease, cy 240ms ease; }
 .oa-drift-ring { fill: none; stroke: var(--oa-warm); stroke-width: 1; opacity: 0; transition: cx 240ms ease, cy 240ms ease; }
-.oa-drift-ring-on { animation: oa-drift-ping 900ms ease-out; }
-@keyframes oa-drift-ping { from { opacity: 0.8; r: 4; } to { opacity: 0; r: 16; } }
-.oa-drift-read { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; }
-.oa-drift-read > div { display: flex; flex-direction: column-reverse; }
-.oa-drift-read dt { font-size: 12px; opacity: 0.6; margin-top: 4px; }
-.oa-drift-read dd { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums lining-nums; }
+
 .oa-drift-controls { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
-.oa-drift-play {
-  font: inherit; font-size: 13px; min-width: 72px; cursor: pointer;
-  color: var(--oa-paper); background: var(--oa-ink); border: 1px solid var(--oa-ink); border-radius: 999px; padding: 7px 14px;
-  transition: transform 200ms ease;
-}
-.oa-drift-play:hover { transform: translateY(-1px); }
-.oa-drift-play:active { transform: scale(0.96); }
+
 .oa-drift-range { flex: 1; accent-color: var(--oa-warm); }
 .oa-drift-count { font-size: 12px; opacity: 0.6; font-variant-numeric: tabular-nums; min-width: 82px; text-align: right; }
 @media (max-width: 720px) { .oa-drift-body { grid-template-columns: 1fr; gap: 20px; } }
-
-/* Plate IV: the public question log */
-.oa-community { margin-top: 28px; }
-.oa-community-list { list-style: none; margin: 0; padding: 0; }
-.oa-community-item {
-  padding: 22px 0;
-  border-top: 1px solid color-mix(in srgb, var(--oa-ink) 15%, transparent);
-  animation: oa-rise 500ms cubic-bezier(.2,.7,.2,1) both;
-}
-.oa-community-fresh { animation: oa-rise 600ms cubic-bezier(.2,.7,.2,1) both, oa-fresh 2400ms ease-out; }
-@keyframes oa-fresh { from { background: color-mix(in srgb, var(--oa-accent) 14%, transparent); } to { background: transparent; } }
-.oa-community-meta { display: flex; align-items: baseline; gap: 12px; font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; }
-.oa-community-float {
-  font: inherit; font-size: 12px; letter-spacing: 0.04em; color: var(--oa-ink);
-  background: transparent; border: 1px solid color-mix(in srgb, var(--oa-ink) 25%, transparent);
-  border-radius: 999px; padding: 3px 10px;
-}
-button.oa-community-float { cursor: pointer; transition: border-color 200ms ease, transform 200ms ease; }
-button.oa-community-float:hover { border-color: var(--oa-ink); transform: translateY(-1px); }
-.oa-community-meta time { opacity: 0.7; }
-.oa-community-q { margin: 12px 0 8px; font-weight: 500; font-size: 16px; line-height: 1.5; }
-.oa-community-a {
-  margin: 0; padding-left: 14px; border-left: 2px solid var(--oa-accent);
-  font-family: 'Fraunces', Georgia, serif; font-size: 17px; line-height: 1.6; max-width: 64ch;
-}
-.oa-community-empty {
-  margin: 0; padding: 22px 0; border-top: 1px solid color-mix(in srgb, var(--oa-ink) 15%, transparent);
-  font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 17px; opacity: 0.6;
-}
-.oa-community-empty[hidden], .oa-community-more[hidden] { display: none; }
-.oa-community-more { margin-top: 18px; }
 
 /* Cinematic hero sea */
 .oa-hero { position: relative; overflow: hidden; }
@@ -1179,7 +925,6 @@ button.oa-community-float:hover { border-color: var(--oa-ink); transform: transl
 .oa-hero-portrait > a { display: block; }
 .oa-hero-portrait figcaption a { display: inline; }
 .oa-hero-portrait figcaption a:hover { text-decoration: underline; }
-.oa-plate-wide img { width: 100%; border-radius: 6px; }
 
 /* Listen button */
 .oa-listen { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12px; font-style: normal; opacity: .65; cursor: pointer; transition: opacity .2s; }
@@ -1333,3 +1078,591 @@ img { max-width: 100%; height: auto; }
 .oa-topnav-links a.is-active { color: var(--oa-accent); background: color-mix(in srgb, var(--oa-accent) 14%, transparent); }
 .oa-pill-solid:hover { background: var(--oa-accent); border-color: var(--oa-accent); }
 .oa-footer { color: var(--oa-accent); opacity: 0.85; }
+
+/* ------------------------------------------------------------------
+   Added Nov 2026: Fig. 1 moving, ride it down, and where the data
+   comes from. Same palette and type as everything above.
+   ------------------------------------------------------------------ */
+
+/* Fig. 1: the ten day cycle, moving. Sits where the static diagram
+   was, at the same size and shape, with the same frame. */
+.oa-cycle-anim {
+  aspect-ratio: 2006 / 1108;
+  border-radius: 0 0 6px 6px; /* rounded only where the sea meets the bottom edge */
+  overflow: hidden;
+  background: transparent; /* no white sky: the page shows above the water */
+}
+.oa-f1-day { letter-spacing: 0.5px; }
+.oa-cycle-anim { position: relative; }
+/* Play/pause for the cycle figure: a small outlined square at the start
+   of its caption, like a player control. */
+.oa-f1-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 10px 0 0;
+  padding: 0;
+  vertical-align: middle;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  background: var(--oa-paper);
+  color: var(--oa-ink);
+  cursor: pointer;
+  transition: background 100ms ease;
+}
+.oa-f1-toggle svg { width: 11px; height: 11px; fill: currentColor; }
+.oa-f1-toggle:hover { background: color-mix(in srgb, var(--oa-ink) 8%, var(--oa-paper)); }
+.oa-f1-toggle:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 3px; }
+.oa-cycle-anim svg { display: block; width: 100%; height: 100%; }
+.oa-plate figcaption em { font-style: normal; font-variant-numeric: tabular-nums; }
+
+.oa-f1 text { font-family: 'Commissioner', ui-sans-serif, system-ui, sans-serif; }
+.oa-f1-label { font-size: 33px; font-weight: 600; fill: #10647c; }
+.oa-f1-tick { font-size: 30px; fill: #10647c; font-variant-numeric: tabular-nums; }
+.oa-f1-depthname { font-size: 30px; fill: #005860; letter-spacing: 0.5px; }
+.oa-f1-argo { font-size: 33px; font-weight: 600; fill: #98c018; }
+.oa-f1-legendtext { font-size: 29px; fill: #10647c; }
+.oa-f1-num text { font-size: 30px; font-weight: 700; fill: #fff; }
+.oa-f1-num { transition: transform 300ms ease; }
+.oa-f1-num circle { transition: fill 300ms ease; }
+.oa-f1-callout.is-active .oa-f1-num circle { fill: #f8c03c; }
+.oa-f1-callout.is-active .oa-f1-num text { fill: #10647c; }
+.oa-f1-callout .oa-f1-box { transition: stroke 300ms ease, stroke-width 300ms ease; }
+.oa-f1-callout.is-active .oa-f1-box { stroke: #f8c03c; stroke-width: 4; }
+
+.oa-f1-route-ghost { fill: none; stroke: #f8c03c; stroke-width: 7; opacity: 0.3; stroke-linecap: round; }
+.oa-f1-route { fill: none; stroke: #f8c03c; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.oa-f1-curve-ghost { fill: none; stroke-width: 6; opacity: 0.22; stroke-linejoin: round; }
+.oa-f1-curve { fill: none; stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+
+.oa-f1-measure { opacity: 0; transition: opacity 250ms ease; }
+.oa-f1-measure.is-on { opacity: 1; }
+.oa-f1-measure-line { stroke: #fff; stroke-width: 4; stroke-dasharray: 2 12; stroke-linecap: round; }
+.oa-f1-mdot { fill: #fff; stroke: #10647c; stroke-width: 3; }
+.oa-f1-mdot-t { stroke: #f08000; }
+.oa-f1-mdot-s { stroke: #ac5c8c; }
+.oa-f1-mtext { font-size: 28px; font-weight: 600; fill: #fff; paint-order: stroke; stroke: #448098; stroke-width: 5px; }
+
+.oa-f1-signal { opacity: 0.25; transition: opacity 300ms ease; }
+.oa-f1-data { opacity: 0.55; transition: opacity 300ms ease; }
+.oa-f1.is-sending .oa-f1-signal { opacity: 1; animation: oa-f1-blink 900ms ease-in-out infinite; }
+.oa-f1.is-sending .oa-f1-data { opacity: 1; }
+@keyframes oa-f1-blink { 50% { opacity: 0.35; } }
+
+.oa-f1-fish { animation: oa-f1-swim 9s ease-in-out infinite alternate; }
+.oa-f1-fish-b { animation-duration: 7s; animation-delay: -2s; }
+.oa-f1-fish-c { animation-duration: 11s; animation-delay: -5s; }
+@keyframes oa-f1-swim { from { translate: -18px 0; } to { translate: 26px 4px; } }
+.oa-f1-whale { animation: oa-f1-whale 16s ease-in-out infinite alternate; }
+@keyframes oa-f1-whale { from { translate: -12px 6px; } to { translate: 22px -6px; } }
+
+/* The line under the selected float: ride it down, and where its data is from. */
+.oa-src-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; margin-top: 18px; animation: oa-rise 500ms 80ms cubic-bezier(.2,.7,.2,1) both; }
+.oa-src-row[hidden] { display: none; }
+.oa-src-line { margin: 0; flex: 1 1 320px; font-size: 13px; line-height: 1.6; opacity: 0.75; }
+.oa-src-line a, .oa-src-pop a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--oa-accent) 70%, transparent);
+  text-underline-offset: 3px;
+}
+.oa-src-line a:hover, .oa-src-pop a:hover { text-decoration-color: var(--oa-ink); }
+
+.oa-src-pop {
+  position: absolute;
+  z-index: 40;
+  width: min(340px, 86vw);
+  padding: 14px 16px 12px;
+  background: var(--oa-paper);
+  color: var(--oa-ink);
+  border: 1px solid var(--oa-ink);
+  border-top: 2px solid var(--oa-accent);
+  border-radius: 6px;
+  box-shadow: 0 18px 30px -22px color-mix(in srgb, var(--oa-ink) 55%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+.oa-src-pop[hidden] { display: none; }
+.oa-src-pop-title { margin: 0 0 8px; font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 17px; }
+.oa-src-pop ol { margin: 0; padding-left: 18px; }
+.oa-src-pop li { margin: 0 0 8px; }
+.oa-src-pop li span { display: block; font-size: 12px; opacity: 0.65; }
+.oa-src-pop li.is-used { font-weight: 600; }
+.oa-src-pop li.is-used span { font-weight: 400; opacity: 0.85; }
+.oa-src-pop li::marker { color: var(--oa-accent); }
+
+/* Ride it down: a quiet window over the page. */
+.oa-ride {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 22px 26px 18px;
+  border: 1px solid var(--oa-ink);
+  border-top: 2px solid var(--oa-accent);
+  border-radius: 8px;
+  background: var(--oa-paper);
+  color: var(--oa-ink);
+  box-sizing: border-box;
+  overflow: auto;
+}
+.oa-ride[open] { animation: oa-rise 400ms cubic-bezier(.2,.7,.2,1) both; }
+.oa-ride::backdrop { background: color-mix(in srgb, var(--oa-ink) 45%, transparent); backdrop-filter: blur(2px); }
+.oa-ride-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.oa-ride-title { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 22px; }
+.oa-ride-close { font: inherit; font-size: 22px; line-height: 1; width: 32px; height: 32px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--oa-ink) 25%, transparent); background: transparent; color: var(--oa-ink); cursor: pointer; transition: border-color 200ms ease; }
+.oa-ride-close:hover { border-color: var(--oa-ink); }
+.oa-ride-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 32px; align-items: start; }
+.oa-ride-zone { margin: 4px 0 0; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--oa-accent); }
+.oa-ride-depth { margin: 2px 0 10px; font-family: 'Fraunces', Georgia, serif; font-weight: 300; font-size: 64px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums lining-nums; }
+.oa-ride-depth small { font-size: 22px; opacity: 0.6; }
+.oa-ride-vals { display: flex; gap: 32px; margin: 0 0 14px; }
+.oa-ride-vals > div { display: flex; flex-direction: column-reverse; }
+.oa-ride-vals dt { font-size: 12px; opacity: 0.6; margin-top: 2px; }
+.oa-ride-vals dd { margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 300; font-size: 24px; font-variant-numeric: tabular-nums lining-nums; }
+.oa-ride-note { margin: 0; min-height: 4.8em; font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 17px; line-height: 1.5; padding-left: 14px; border-left: 2px solid var(--oa-accent); }
+.oa-ride-note.is-in { animation: oa-rise 450ms cubic-bezier(.2,.7,.2,1) both; }
+.oa-ride-chart { display: block; width: 100%; height: auto; }
+.oa-ride-ghost { fill: none; stroke: var(--oa-paper); stroke-width: 1; opacity: 0.35; stroke-linejoin: round; }
+.oa-ride-line { fill: none; stroke: var(--oa-paper); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.oa-ride-now { stroke: var(--oa-paper); stroke-width: 0.8; stroke-dasharray: 3 3; opacity: 0.8; }
+.oa-ride-dot { stroke: var(--oa-paper); stroke-width: 1.5; }
+.oa-ride-mark { stroke: var(--oa-paper); stroke-width: 0.6; stroke-dasharray: 1 3; opacity: 0.45; }
+.oa-ride-axis { font-size: 10px; fill: var(--oa-ink); opacity: 0.6; font-variant-numeric: tabular-nums; }
+.oa-ride-controls { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.oa-ride-play { min-width: 74px; justify-content: center; }
+.oa-ride-range { flex: 1; accent-color: var(--oa-accent); }
+.oa-ride-marks { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); column-gap: 18px; border-top: 1px solid color-mix(in srgb, var(--oa-ink) 15%, transparent); }
+.oa-ride-marks button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--oa-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--oa-ink) 10%, transparent);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 250ms ease;
+}
+.oa-ride-marks button:hover, .oa-ride-marks button.is-passed { opacity: 1; }
+.oa-ride-marks b { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-variant-numeric: tabular-nums lining-nums; }
+.oa-ride-foot { margin: 14px 0 0; font-size: 11px; line-height: 1.5; opacity: 0.6; }
+@media (max-width: 640px) {
+  .oa-ride { padding: 18px 16px 14px; }
+  .oa-ride-body { grid-template-columns: 1fr; gap: 12px; }
+  .oa-ride-chart { max-width: 200px; margin: 0 auto; }
+  .oa-ride-depth { font-size: 48px; }
+  .oa-ride-note { min-height: 4.6em; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oa-ride[open], .oa-ride-note.is-in, .oa-src-row, .oa-f1-fish, .oa-f1-whale, .oa-f1.is-sending .oa-f1-signal { animation: none; }
+}
+
+/* Added Nov 2026: profile charts with axes, and the drift replay map. */
+.oa-inspector .oa-panel svg.oa-pc { max-height: none; }
+.oa-pc { overflow: visible; }
+.oa-pc-grid { stroke: var(--oa-ink); stroke-width: 0.5; opacity: 0.1; }
+
+.oa-pc-tick { font-size: 9.5px; fill: var(--oa-ink); opacity: 0.65; font-variant-numeric: tabular-nums; }
+.oa-pc-axlabel { font-size: 10px; fill: var(--oa-ink); opacity: 0.8; }
+.oa-pc-line { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+
+.oa-dr { overflow: visible; background: transparent !important; }
+.oa-dr-sea { fill: color-mix(in srgb, var(--oa-water) 45%, var(--oa-paper)); }
+.oa-dr-land { fill: var(--oa-paper); stroke: var(--oa-ink); stroke-width: 0.7; stroke-linejoin: round; }
+.oa-dr-grid { stroke: var(--oa-ink); stroke-width: 0.5; stroke-dasharray: 2 3; opacity: 0.22; }
+.oa-dr-coord { font-size: 10px; fill: var(--oa-ink); opacity: 0.7; font-variant-numeric: tabular-nums; }
+.oa-dr-frame { fill: none; stroke: color-mix(in srgb, var(--oa-ink) 30%, transparent); stroke-width: 1; }
+.oa-dr-ghost { fill: none; stroke: var(--oa-ink); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.25; }
+.oa-dr-seg line { stroke-width: 2.6; stroke-linecap: round; }
+.oa-dr-seg, .oa-dr-fix { transition: opacity 300ms ease; }
+.oa-dr-seg.is-later, .oa-dr-fix.is-later { opacity: 0.12; }
+.oa-dr-fix { stroke: var(--oa-paper); stroke-width: 1; cursor: pointer; }
+.oa-dr-fix:hover { stroke: var(--oa-ink); stroke-width: 1.5; }
+.oa-dr-start { fill: var(--oa-paper); stroke: var(--oa-ink); stroke-width: 1.6; }
+.oa-dr-now { stroke: var(--oa-paper); stroke-width: 2; }
+
+.oa-dr-label { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 12px; fill: var(--oa-ink); paint-order: stroke; stroke: var(--oa-paper); stroke-width: 3px; }
+.oa-dr-north path { fill: var(--oa-ink); opacity: 0.75; }
+.oa-dr-north text, .oa-dr-scale text { font-size: 10px; fill: var(--oa-ink); opacity: 0.75; }
+.oa-dr-scale path { fill: none; stroke: var(--oa-ink); stroke-width: 1.4; opacity: 0.75; }
+
+.oa-dr-key { margin: 10px 0 0; font-size: 12px; line-height: 1.6; opacity: 0.7; }
+.oa-dr-key-bar { display: inline-block; width: 46px; height: 5px; border-radius: 3px; vertical-align: middle; margin-right: 4px; background: linear-gradient(90deg, #7fa3a8, #e08e45); }
+
+/* Added 19 Nov 2026: "how do we know?" Every number from the data is a
+   quiet button with a dotted underline; clicking it opens a note in the
+   same style as "where the floats come from". */
+.oa-how {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 200ms ease;
+}
+.oa-how:hover, .oa-how[aria-expanded="true"] { text-decoration-style: solid; text-decoration-color: currentColor; }
+.oa-how:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 3px; border-radius: 2px; }
+.oa-how-pop { position: fixed; z-index: 70; }
+.oa-how-pop:focus { outline: none; }
+.oa-how-pop p { margin: 0 0 8px; }
+.oa-how-pop .oa-how-pop-foot { margin: 10px 0 0; font-size: 12px; opacity: 0.7; }
+.oa-how-pop .oa-how-pop-foot a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--oa-accent) 70%, transparent); text-underline-offset: 3px; }
+
+/* Added 19 Nov 2026: floats with life (see site/floatLife.js). Each dot
+   bobs, a little squashed at the bottom of the bob; how fast comes from
+   how recently the float reported. The body around it perks up on
+   hover, squashes on press, and dips under with ripples when picked. */
+.oa-float-dot {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: oa-bob var(--oa-bob-dur, 4s) ease-in-out infinite;
+}
+@keyframes oa-bob {
+  0%, 100% { translate: 0 0; scale: 1.06 0.94; }
+  50% { translate: 0 calc(var(--oa-bob-amp, 0.8) * -1px); scale: 0.98 1.02; }
+}
+.oa-float-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.float-marker:hover .oa-float-body { scale: 1.3; }
+.float-marker:active .oa-float-body { scale: 1.35 0.72; transition-duration: 90ms; }
+.oa-float-body.oa-dive { animation: oa-dive 720ms cubic-bezier(0.3, 0.6, 0.3, 1) both; }
+@keyframes oa-dive {
+  0% { scale: 1.35 0.72; }
+  35% { scale: 0.45; }
+  65% { scale: 0.85 1.35; }
+  82% { scale: 1.1 0.92; }
+  100% { scale: 1; }
+}
+.oa-splash {
+  fill: none;
+  stroke: var(--oa-ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: oa-splash 950ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes oa-splash {
+  from { scale: 0.6; opacity: 0.75; }
+  to { scale: 3.2; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oa-float-dot, .oa-float-body.oa-dive { animation: none; }
+  .oa-float-body { transition: none; }
+  .oa-splash { display: none; }
+}
+
+/* Drift replay while playing: the dot is moved every frame, so no CSS
+   easing on top; the leg being drawn hides its arrow until it lands. */
+
+/* The small "calypso" in the top bar: same face as the big title in the
+   intro (Fraunces italic, light weight, display optical size). */
+.oa-topnav-brand {
+  font-weight: 300;
+  font-variation-settings: 'opsz' 96, 'SOFT' 50;
+  letter-spacing: -0.015em;
+  font-size: 22px;
+}
+.oa-topnav-brand em { font-style: italic; }
+@media (max-width: 720px) { .oa-topnav-brand { font-size: 20px; } }
+
+/* "All sources" at the end of the data line, and the list it opens
+   right underneath (site/sources.js). Plain text, nothing floating. */
+.oa-src-toggle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--oa-accent) 70%, transparent);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.oa-src-toggle:hover { text-decoration-color: currentColor; }
+.oa-src-toggle:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 2px; border-radius: 2px; }
+.oa-src-toggle span { display: inline-block; transition: rotate 200ms ease; }
+.oa-src-toggle[aria-expanded="true"] span { rotate: 180deg; }
+.oa-src-list {
+  margin: -12px 0 20px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--oa-accent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.oa-src-list[hidden] { display: none; }
+.oa-src-list ol { margin: 0; padding-left: 18px; }
+.oa-src-list li { margin: 0 0 8px; }
+.oa-src-list li::marker { color: var(--oa-accent); }
+.oa-src-list li span { display: block; font-size: 12px; opacity: 0.65; }
+.oa-src-list li.is-used { font-weight: 600; }
+.oa-src-list li.is-used span { font-weight: 400; opacity: 0.85; }
+.oa-src-list a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--oa-accent) 70%, transparent); text-underline-offset: 3px; }
+.oa-src-list-foot { margin: 6px 0 0; font-size: 12px; opacity: 0.7; }
+.oa-src-list-foot code { font-family: inherit; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+@media (prefers-reduced-motion: reduce) { .oa-src-toggle span { transition: none; } }
+
+/* Phone-friendly fixes (19 Nov 2026). */
+/* Bigger, invisible tap area around each float dot. */
+.oa-float-hit { fill: transparent; }
+/* Float log asides, e.g. "(about 1,176 m)". */
+.oa-panel-aside { opacity: 0.6; }
+/* Top menu: short labels on phones; the full label stays for screen readers. */
+.oa-nav-short { display: none; }
+/* Fig. 1 swipe hint, phones only. */
+.oa-phone-only { display: none; }
+@media (max-width: 640px) {
+  .oa-nav-short { display: inline; }
+  .oa-nav-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Fig. 1 stays readable: shown larger in a strip you swipe sideways. */
+  .oa-cycle-anim { aspect-ratio: auto; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+  .oa-cycle-anim svg { width: 760px; height: auto; max-width: none; }
+  .oa-phone-only { display: inline; }
+  /* Depth slider: compact so it covers less of the map. */
+  .oa-control { bottom: 6px; left: 6px; gap: 6px; padding: 3px 10px; font-size: 11px; }
+  .oa-control .oa-slider { width: 80px; }
+}
+
+/* The data numbers now sit under the map, small and quiet, so the map
+   comes first. Same numbers, same "how do we know?" buttons. */
+.oa-stats.oa-stats-under { margin: 14px auto 0; border-top: none; }
+.oa-stats-under > div { padding: 6px 16px 4px 0; }
+.oa-stats-under dd { font-size: 20px; }
+.oa-stats-under dt { margin-top: 2px; font-size: 11px; }
+@media (max-width: 720px) {
+  .oa-stats.oa-stats-under { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .oa-stats-under dd { font-size: 17px; }
+}
+/* Numbers line up along the top even when a label wraps to two lines. */
+.oa-stats-under > div { flex-direction: column; }
+.oa-stats-under dd { order: -1; }
+
+/* Data readouts in Commissioner (the body font): plain, steady digits
+   instead of the decorative serif ones. (The self-hosted font has no
+   tabular-figure feature, so the tnum setting is a no-op until a full
+   build of the font is used.) Headings and the field note stay in Fraunces. */
+.oa-stats dd {
+  font-family: 'Commissioner', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  letter-spacing: -0.01em;
+}
+.oa-stats-under dd { font-size: 19px; }
+
+@media (max-width: 720px) { .oa-stats-under dd { font-size: 16px; } }
+
+/* Clickable numbers: plain dark ink, nothing extra. A soft light tint
+   fades in behind the number on hover or while its note is open. */
+.oa-how {
+  text-decoration: none;
+  padding: 0 0.12em;
+  margin: 0 -0.12em;
+  border-radius: 3px;
+  background: transparent;
+  transition: background 150ms ease;
+}
+.oa-how:hover, .oa-how[aria-expanded="true"] { background: color-mix(in srgb, var(--oa-water) 55%, transparent); }
+.oa-stats dd, .oa-stats dd .oa-how { color: var(--oa-ink); }
+@media (prefers-reduced-motion: reduce) { .oa-how { transition: none; } }
+
+/* Float log charts, plain: one ink line, simple axes, labelled ends. */
+.oa-pc-line { fill: none; stroke: var(--oa-ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.oa-pc-endmark { fill: var(--oa-ink); }
+.oa-pc-tag { font-size: 9.5px; fill: var(--oa-ink); opacity: 0.75; }
+
+/* "Ask this float": the suggestions are one quiet line of example
+   questions you can click, not bubbles. */
+.oa-ask-chips { gap: 4px 14px; align-items: baseline; font-size: 13px; }
+.oa-ask-chips::before { content: 'Try:'; opacity: 0.55; }
+.oa-ask-chip {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--oa-accent) 70%, transparent);
+  text-underline-offset: 3px;
+}
+.oa-ask-chip:hover { transform: none; border: 0; text-decoration-color: currentColor; }
+
+/* "Reset" next to "Ask this float": a quiet text button. */
+.oa-ask-reset {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  font-size: 12px; cursor: pointer; opacity: 0.7;
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--oa-accent) 70%, transparent); text-underline-offset: 3px;
+}
+.oa-ask-reset:hover { opacity: 1; text-decoration-color: currentColor; }
+.oa-ask-reset[hidden] { display: none; }
+
+/* Map "reset view" button, under the fullscreen button, same style. */
+.oa-map-reset {
+  position: absolute; top: 56px; right: 16px; z-index: 20;
+  width: 32px; height: 32px; border-radius: 6px;
+  border: 1px solid var(--oa-ink);
+  background: color-mix(in srgb, var(--oa-paper) 88%, transparent);
+  color: var(--oa-ink); cursor: pointer; font-size: 16px; line-height: 1;
+}
+.oa-map-reset:hover { background: var(--oa-paper); }
+.oa-map-reset:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 2px; }
+@media (max-width: 640px) { .oa-map-reset { top: 50px; } }
+/* Close (x) at the right end of the float log header. */
+.oa-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.oa-panel-close {
+  flex: none; width: 28px; height: 28px; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--oa-ink) 35%, transparent); border-radius: 6px;
+  background: transparent; color: var(--oa-ink);
+  font-family: 'Commissioner', ui-sans-serif, system-ui, sans-serif; font-size: 18px; font-weight: 400; line-height: 1;
+  cursor: pointer;
+}
+.oa-panel-close:hover { border-color: var(--oa-ink); background: color-mix(in srgb, var(--oa-ink) 6%, transparent); }
+.oa-panel-close:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 2px; }
+
+/* Drift replay, plain (19 Nov 2026): one ink track, small dots, a
+   logbook-style readout with dotted leaders, and the same small square
+   play button as the cycle figure. */
+.oa-dr-seg line { stroke: var(--oa-ink); stroke-width: 1.6; stroke-linecap: round; }
+.oa-dr-fix { fill: var(--oa-paper); stroke: var(--oa-ink); stroke-width: 1; }
+.oa-dr-fix:hover { fill: var(--oa-ink); }
+.oa-dr-now { fill: var(--oa-accent); stroke: var(--oa-ink); stroke-width: 1.2; }
+.oa-drift-log { margin: 0; font-size: 13px; line-height: 1.4; }
+.oa-drift-log > div { display: flex; align-items: baseline; padding: 6px 0; }
+.oa-drift-log dt {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.oa-drift-log dt::after { content: ''; flex: 1; margin: 0 8px; border-bottom: 1px dotted currentColor; transform: translateY(-3px); }
+.oa-drift-log dd { margin: 0; font-family: 'Commissioner', ui-sans-serif, system-ui, sans-serif; font-weight: 500; text-align: right; }
+
+.oa-drift-range { accent-color: var(--oa-ink); }
+.oa-drift-count { min-width: 48px; }
+.oa-dr-key { font-size: 12px; opacity: 0.6; }
+
+/* Thin slider for the drift replay: a hairline track and a small knob. */
+.oa-drift-range { -webkit-appearance: none; appearance: none; height: 16px; background: transparent; cursor: pointer; }
+.oa-drift-range::-webkit-slider-runnable-track { height: 2px; background: color-mix(in srgb, var(--oa-ink) 30%, transparent); border-radius: 1px; }
+.oa-drift-range::-moz-range-track { height: 2px; background: color-mix(in srgb, var(--oa-ink) 30%, transparent); border-radius: 1px; }
+.oa-drift-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; border-radius: 50%; background: var(--oa-ink); border: 2px solid var(--oa-paper); }
+.oa-drift-range::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--oa-ink); border: 2px solid var(--oa-paper); }
+.oa-drift-range:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 2px; }
+
+/* Drift track play button: the same small square as the cycle figure. */
+.oa-drift-play {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 26px; height: 26px; padding: 0;
+  border: 1.5px solid currentColor; border-radius: 6px;
+  background: var(--oa-paper); color: var(--oa-ink);
+  cursor: pointer; transition: background 100ms ease;
+}
+.oa-drift-play svg { width: 11px; height: 11px; fill: currentColor; }
+.oa-drift-play:hover { background: color-mix(in srgb, var(--oa-ink) 8%, var(--oa-paper)); }
+.oa-drift-play:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 3px; }
+
+/* The picked float: no ring, just a gentle wobble on the water. The dot
+   is a little bigger and squishes wider, then taller, in a slow rhythm. */
+.float-marker.is-selected .oa-float-dot { animation: oa-float-wobble 1.6s ease-in-out infinite; }
+@keyframes oa-float-wobble {
+  0%, 100% { translate: 0 0; scale: 1.45 1.3; }
+  25% { translate: 0 -1px; scale: 1.35 1.45; }
+  50% { translate: 0 0; scale: 1.5 1.3; }
+  75% { translate: 0 -1px; scale: 1.35 1.42; }
+}
+@media (prefers-reduced-motion: reduce) { .float-marker.is-selected .oa-float-dot { animation: none; scale: 1.4; } }
+
+/* Float log charts in the same style as the drift replay: a framed plot
+   on a light sea tint, dashed grid, ink line, hollow dot at the surface,
+   small filled dot at the deepest reading, logbook-style titles. */
+.oa-pc-bg { fill: color-mix(in srgb, var(--oa-water) 30%, var(--oa-paper)); }
+.oa-pc-frame { fill: none; stroke: color-mix(in srgb, var(--oa-ink) 30%, transparent); stroke-width: 1; }
+.oa-pc-grid { stroke: var(--oa-ink); stroke-width: 0.5; stroke-dasharray: 2 3; opacity: 0.22; }
+.oa-pc-line { stroke: var(--oa-ink); stroke-width: 1.6; }
+.oa-pc-start { fill: var(--oa-paper); stroke: var(--oa-ink); stroke-width: 1.4; }
+.oa-pc-endmark { fill: var(--oa-ink); }
+.oa-panel-chart-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
+.oa-panel-chart-note { margin-left: 6px; letter-spacing: 0; text-transform: none; }
+
+/* Small sub-headings ("The data", "Drift replay", "Ask this float"):
+   upright Fraunces, like the main headings, instead of italic. */
+.oa-how-block h3,
+.oa-drift-title,
+.oa-ask-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-style: normal;
+  font-weight: 400;
+  font-variation-settings: 'opsz' 96, 'SOFT' 50;
+  letter-spacing: -0.01em;
+}
+
+/* ---- Final polish (19 Nov 2026) ---- */
+
+/* Intro waves: a little more visible. */
+.oa-wave-1 { opacity: .12; }
+.oa-wave-2 { opacity: .16; }
+.oa-wave-3 { opacity: .22; }
+
+/* The same waves along the bottom of the page. */
+.oa-footer { position: relative; overflow: hidden; padding: 120px 24px 56px; color: var(--oa-ink); opacity: 1; font-size: 13px; }
+.oa-footer-sea { position: absolute; inset: 0 0 auto 0; height: 110px; pointer-events: none; }
+.oa-footer-sea svg { width: 200%; height: 100%; display: block; }
+.oa-footer-names { font-family: 'Fraunces', Georgia, serif; font-size: 22px; font-weight: 400; font-variation-settings: 'opsz' 96, 'SOFT' 50; letter-spacing: -0.01em; color: var(--oa-ink); margin: 0 0 6px; }
+.oa-footer-meta { margin: 0 0 18px; opacity: 0.6; letter-spacing: 0.04em; }
+.oa-footer .oa-backtop { color: var(--oa-accent); }
+@media (prefers-reduced-motion: reduce) { .oa-footer-sea .oa-wave { animation: none; } }
+
+/* Section colours fade into each other instead of switching hard. */
+.oa-abstract { background: linear-gradient(to bottom, var(--oa-paper), color-mix(in srgb, var(--oa-water) 12%, var(--oa-paper)) 90px, color-mix(in srgb, var(--oa-water) 12%, var(--oa-paper)) calc(100% - 90px), var(--oa-paper)); }
+#oa-impact, #oa-calypso { background: linear-gradient(to bottom, var(--oa-paper), color-mix(in srgb, var(--oa-warm) 9%, var(--oa-paper)) 120px, color-mix(in srgb, var(--oa-warm) 9%, var(--oa-paper)) calc(100% - 120px), var(--oa-paper)); }
+#oa-how { background: linear-gradient(to bottom, var(--oa-paper), color-mix(in srgb, var(--oa-water) 9%, var(--oa-paper)) 120px, color-mix(in srgb, var(--oa-water) 9%, var(--oa-paper)) calc(100% - 120px), var(--oa-paper)); }
+
+/* Text a touch bigger. */
+html, body { font-size: 18px; }
+.oa-panel-row { font-size: 16px; }
+.oa-drift-hint, .oa-ask-hint, .oa-dr-key, .oa-src-line { font-size: 13px; }
+
+/* Section labels (ABSTRACT, THE MAP...): bigger and less squeezed. */
+.oa-eyebrow { font-size: 13px; letter-spacing: 0.2em; font-weight: 600; }
+
+/* "Ride it down": no italics. */
+.oa-ride-title { font-style: normal; font-variation-settings: 'opsz' 96, 'SOFT' 50; }
+.oa-ride-note { font-family: 'Commissioner', ui-sans-serif, system-ui, sans-serif; font-style: normal; font-size: 16px; }
+
+/* Float charts: white plot, light solid grid, like official Argo monitoring plots. */
+.oa-pc-bg { fill: #fff; }
+.oa-pc-grid { stroke: #000; stroke-width: 0.5; stroke-dasharray: none; opacity: 0.1; }
+.oa-pc-frame { stroke: color-mix(in srgb, var(--oa-ink) 45%, transparent); }

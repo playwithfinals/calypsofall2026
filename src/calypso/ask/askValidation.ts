@@ -31,3 +31,20 @@ export function validateAskInput(data: unknown): AskInput | null {
 export function stripEmDashes(text: string): string {
   return text.replace(/\s*\u2014\s*/g, ", ").replace(/\u2013/g, "-");
 }
+
+// Questions and answers are saved for the research project (the page no
+// longer shows them). Anything that looks like a link, contact details, a
+// jailbreak attempt, or abuse is still answered for the visitor, but saved
+// flagged (is_public = false), so it is set aside for review before any use.
+const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|ru|xyz|top|info|biz|gg|ly)\b/i;
+const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+// Real phone shapes only (+country code, (555) 123-4567, 555-123-4567), so
+// float numbers, dates and depths never trip it.
+const PHONE = /\+\d[\d\s().-]{7,}\d|\(\d{3}\)\s?\d{3}[-.\s]\d{4}|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/;
+const JAILBREAK = /\b(?:ignore (?:all |the |your )?(?:previous|above|prior) (?:instructions|rules)|system prompt|you are now|pretend to be|jailbreak|developer mode)\b/i;
+const ABUSE = /\b(?:fuck\w*|shit\w*|bitch\w*|cunt\w*|asshole\w*|nigg\w*|fag\w*|retard\w*|kill yourself|kys)\b/i;
+
+export function needsReview(question: string, answer: string): boolean {
+  const text = `${question}\n${answer}`;
+  return [LINK, EMAIL, PHONE, JAILBREAK, ABUSE].some((re) => re.test(text));
+}

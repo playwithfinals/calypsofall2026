@@ -26,7 +26,7 @@ export function wireListen() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'oa-listen';
-    b.innerHTML = '<span class="oa-listen-bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="oa-listen-label">listen</span>';
+    b.innerHTML = '<span class="oa-listen-bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="oa-listen-label">Listen</span>';
     b.addEventListener('click', () => {
       if (current === b) { stop(); return; }
       stop();

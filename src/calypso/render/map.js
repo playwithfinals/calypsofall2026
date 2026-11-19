@@ -5,8 +5,8 @@ import { effect } from '@preact/signals-core';
 import { theme, tempColor } from '../theme.js';
 import { selectedFloatId, maxDepthFilter } from '../state/store.js';
 import { createTerminatorLayer } from './terminator.js';
-import { wobblyCirclePath } from './shapes.js';
-import { playSelectionChime } from '../site/sound.js';
+import { bobFor, splash } from '../site/floatLife.js';
+import { getDatasetMeta, snapshotDate } from '../data/index.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -54,6 +54,7 @@ export async function createMap(container, floats) {
   // selection ring, never tears them down. That's what makes the depth
   // filter fade instead of hard-cut: CSS transitions the opacity change.
   const labelEls = [];
+  const isLive = getDatasetMeta().source.startsWith('live');
   const markersByWmo = []; // one Map<wmo, {g, ring}> per tile
   const terminatorUpdaters = [];
   const trajectoryPaths = []; // one path per tile, shows the selected float's real drift history
@@ -80,7 +81,7 @@ export async function createMap(container, floats) {
     const tileMarkers = new Map();
     floats.forEach((f, i) => {
       const [x, y] = projection([f.lon, f.lat]);
-      const g = makeFloatMarker(x, y, f);
+      const g = makeFloatMarker(x, y, f, bobFor(f, isLive, snapshotDate()));
       // A one-time "materializing" entrance on map (re)build, staggered
       // per float. Deliberately animates transform, not opacity --
       // the depth filter already owns opacity via inline styles, and
@@ -106,7 +107,14 @@ export async function createMap(container, floats) {
     for (const update of terminatorUpdaters) update();
   }, 60_000);
 
-  wireZoom(svg, world, width, height, labelEls);
+  const zoomBehavior = wireZoom(svg, world, width, height, labelEls);
+  // The reset button under the fullscreen button sends this event: back to
+  // the whole world, and no float selected (which closes the float log).
+  const onResetView = () => {
+    select(svg).call(zoomBehavior.transform, zoomIdentity);
+    selectedFloatId.value = null;
+  };
+  window.addEventListener('calypso:map-reset', onResetView);
 
   // The one reactive layer: re-runs whenever maxDepthFilter or
   // selectedFloatId changes. It never rebuilds markers — just toggles
@@ -142,19 +150,20 @@ export async function createMap(container, floats) {
         entry.g.style.pointerEvents = visible ? 'auto' : 'none';
 
         const shouldRing = visible && f.wmo === selected;
+        // The picked float wobbles gently on the water (CSS: .is-selected).
         if (shouldRing && !entry.ring) {
-          entry.ring = wobblyRing(entry.x, entry.y, 11);
-          entry.ring.classList.add('oa-ring-pulse');
-          entry.g.appendChild(entry.ring);
+          entry.ring = true;
+          entry.g.classList.add('is-selected');
+          splash(entry.g, entry.x, entry.y);
         } else if (!shouldRing && entry.ring) {
-          entry.ring.remove();
           entry.ring = null;
+          entry.g.classList.remove('is-selected');
         }
       }
     }
   });
 
-  return { svg, dispose: () => { dispose(); clearInterval(terminatorTimer); } };
+  return { svg, dispose: () => { dispose(); clearInterval(terminatorTimer); window.removeEventListener('calypso:map-reset', onResetView); } };
 }
 
 function drawLand(tile, path, land) {
@@ -327,21 +336,40 @@ function wireZoom(svg, world, width, height, labelEls) {
     const k = zoomTransform(svg).k;
     behavior.translateBy(select(svg), -event.deltaX / k, -event.deltaY / k);
   });
+  return behavior;
 }
 
-function makeFloatMarker(x, y, f) {
+function makeFloatMarker(x, y, f, life) {
   const g = document.createElementNS(NS, 'g');
   g.setAttribute('class', 'float-marker');
   g.style.cursor = 'pointer';
 
+  // An invisible, larger circle around the dot so it's easy to hit,
+  // especially with a finger (fingers need ~40 px; the dot is 8 px).
+  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  const hit = document.createElementNS(NS, 'circle');
+  hit.setAttribute('class', 'oa-float-hit');
+  hit.setAttribute('cx', x);
+  hit.setAttribute('cy', y);
+  hit.setAttribute('r', coarse ? 16 : 9);
+  g.appendChild(hit);
+
+  // body takes the hover/press/dip; the dot inside it bobs (site/floatLife.js).
+  const body = document.createElementNS(NS, 'g');
+  body.setAttribute('class', 'oa-float-body');
   const dot = document.createElementNS(NS, 'circle');
+  dot.setAttribute('class', 'oa-float-dot');
   dot.setAttribute('cx', x);
   dot.setAttribute('cy', y);
   dot.setAttribute('r', 4);
   dot.setAttribute('fill', tempColor(f.surfaceTempC));
   dot.setAttribute('stroke', theme.ink);
   dot.setAttribute('stroke-width', '1');
-  g.appendChild(dot);
+  dot.style.setProperty('--oa-bob-dur', `${life.dur}s`);
+  dot.style.setProperty('--oa-bob-amp', String(life.amp));
+  dot.style.animationDelay = `${life.delay.toFixed(2)}s`;
+  body.appendChild(dot);
+  g.appendChild(body);
 
   // Selection lives in the shared signal, not local state — that's
   // what lets the info panel react to the same click. The ring itself
@@ -350,11 +378,10 @@ function makeFloatMarker(x, y, f) {
   g.addEventListener('click', () => {
     const wasSelected = selectedFloatId.value === f.wmo;
     selectedFloatId.value = wasSelected ? null : f.wmo;
-    if (!wasSelected) playSelectionChime(f.surfaceTempC); // only on select, not deselect — one sound per "look at this," not per click
   });
 
   const title = document.createElementNS(NS, 'title');
-  title.textContent = `Float ${f.wmo} \u2014 ${f.surfaceTempC}\u00b0C at surface`;
+  title.textContent = `Float ${f.wmo} \u2014 ${f.surfaceTempC}\u00b0C at surface${life.status ? `, ${life.status}` : ''}`;
   g.appendChild(title);
 
   return g;
@@ -362,12 +389,3 @@ function makeFloatMarker(x, y, f) {
 
 // A hand-drawn-feeling circle, not a perfect one — the one doodle touch,
 // used only on demand, never as decoration.
-function wobblyRing(cx, cy, r) {
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', wobblyCirclePath(cx, cy, r));
-  path.setAttribute('fill', 'none');
-  path.setAttribute('stroke', theme.ink);
-  path.setAttribute('stroke-width', '1.5');
-  path.setAttribute('stroke-linejoin', 'round');
-  return path;
-}

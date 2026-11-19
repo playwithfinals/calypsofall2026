@@ -1,2 +1,8 @@
 export function loadArgoFloats(): unknown[];
-export function getDatasetMeta(): { source: string; generatedAt: string | null; floatCount: number };
+export function snapshotDate(): Date;
+export function getDatasetMeta(): {
+  source: string;
+  generatedAt: string | null;
+  sha256: string | null;
+  floatCount: number;
+};
