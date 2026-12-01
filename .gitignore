@@ -34,3 +34,6 @@ dist-ssr
 # Python pipeline environment
 pipeline/.venv/
 __pycache__/
+
+# npm lockfile (the project uses bun.lock)
+package-lock.json

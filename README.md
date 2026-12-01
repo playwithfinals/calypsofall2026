@@ -15,22 +15,22 @@ By **Bhavishya Srivastava** and **Ankit Saha** · Research project, junior year,
 
 ## Run it on your own computer
 
-You need **[Node.js](https://nodejs.org) 22 or newer** (it comes with `npm`) and
-**[Git](https://git-scm.com)**. That's all for the website itself.
+You need **[Bun](https://bun.sh)** (the project's package manager; its lockfile is `bun.lock`)
+and **[Git](https://git-scm.com)**. That's all for the website itself.
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git calypso
+git clone https://github.com/playwithfinals/calypsofall2026.git calypso
 cd calypso
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
-Open the address `npm run dev` prints in your browser. That's it: the map, every float, the
+Open the address `bun run dev` prints in your browser. That's it: the map, every float, the
 charts, the drift replay, the animated float cycle and the "how do we know?" notes all work
 with no accounts and no keys.
 
-If `npm install` gives you trouble, the project also works with [Bun](https://bun.sh):
-`bun install`, then `bun run dev`.
+No Bun? [Node.js](https://nodejs.org) 22 or newer works too: `npm install`, then `npm run dev`.
+npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stays the one lockfile.
 
 ### What works out of the box, and what needs a key
 
@@ -51,12 +51,12 @@ To try AI notes locally, set a key before starting:
 
 ```bash
 # macOS / Linux
-ANTHROPIC_API_KEY=your-key npm run dev
+ANTHROPIC_API_KEY=your-key bun run dev
 ```
 
 ```powershell
 # Windows PowerShell
-$env:ANTHROPIC_API_KEY = "your-key"; npm run dev
+$env:ANTHROPIC_API_KEY = "your-key"; bun run dev
 ```
 
 The model only ever receives one float's own numbers (ID, near-surface temperature, deepest
@@ -72,8 +72,8 @@ the same API.
 node eval/context_eval.mjs --json   # context evaluation (writes eval/results.json)
 node eval/model_eval.mjs --provider dry   # model-answer evaluation pipeline test (no key)
 # with a key: --provider lovable | anthropic | openai  (see the top of eval/model_eval.mjs)
-npm test          # run the test suite (Vitest)
-npm run build     # production build
+bun run test      # run the test suite (Vitest)
+bun run build     # production build
 ```
 
 ### Refresh the float data (optional)
