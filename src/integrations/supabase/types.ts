@@ -23,6 +23,7 @@ export type Database = {
           question: string
           wmo: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           created_at?: string
