@@ -3,17 +3,17 @@
 import { createMap } from './render/map.js';
 import { createDepthControl } from './render/controls.js';
 import { createInfoPanel } from './render/panel.js';
-import { loadArgoFloats, getDatasetMeta, applyLiveFloats } from './data/index.js';
+import { loadArgoFloats, getDatasetMeta } from './data/index.js';
 import { wireThresholdNav } from './site/threshold.js';
 import { wireFullscreen, onFullscreenChange } from './site/fullscreen.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
-import { selectedFloatId, dataVersion } from './state/store.js';
+import { selectedFloatId } from './state/store.js';
 import { wireAskFloat } from './site/askFloat.js';
 import { wireDriftReplay } from './site/driftReplay.js';
 import { wireListen } from './site/listen.js';
 import { wireCycleAnim } from './site/cycleAnim.js';
 import { wireSources } from './site/sources.js';
-import { wireLiveStatus } from './site/liveStatus.js';
+import { wireFleet } from './site/fleet.js';
 import { wireProfile } from './site/profile.js';
 import { wireProvenance } from './site/provenance.js';
 
@@ -46,9 +46,13 @@ export function bootCalypso() {
 
   const container = document.getElementById('map');
   const uiLayer = document.getElementById('oa-map-ui');
-  const floats = loadArgoFloats();
-  // The data file as shipped, so the server bar can go back to it.
-  const snapshot = structuredClone(floats);
+  // The featured floats, with full profiles in the data file.
+  const featured = loadArgoFloats();
+  // Every float the float log can show: the featured ones, plus any
+  // float from the fleet that someone clicks (site/fleet.js adds it).
+  const floats = [...featured];
+  let fleetRows = null;
+  let setFleetOnMap = null;
 
   let currentDispose = null;
   let destroyed = false;
@@ -65,17 +69,26 @@ export function bootCalypso() {
     loading.textContent = 'Casting nets\u2026';
     container.appendChild(loading);
 
-    createMap(container, floats).then(({ dispose }) => {
+    createMap(container, featured, { onFleetPick: (wmo) => fleet.pick(wmo) }).then(({ dispose, setFleet }) => {
       if (destroyed) { dispose(); return; }
       currentDispose = dispose;
+      setFleetOnMap = setFleet;
+      if (fleetRows) setFleet(fleetRows);
       loading.remove();
     });
   }
 
+  // The whole fleet, live: the line under the map, and dots on the map.
+  const fleet = wireFleet(document.getElementById('oa-live'), floats, (rows) => {
+    fleetRows = rows;
+    setFleetOnMap?.(rows);
+  });
+  disposers.push(fleet.dispose);
+
   mountMap();
-  renderStats(document.getElementById('oa-stats'), floats);
+  renderStats(document.getElementById('oa-stats'), featured);
   // Controls and the float log go in the overlay layer, not the map.
-  let depthControl = createDepthControl(uiLayer, floats);
+  createDepthControl(uiLayer, featured);
   // The float log sits under the map, and moves into the map only in
   // fullscreen.
   const inspector = document.getElementById('oa-inspector') || uiLayer;
@@ -89,20 +102,7 @@ export function bootCalypso() {
   disposers.push(wireDriftReplay(document.getElementById('oa-inspector'), floats));
   disposers.push(wireAskFloat(document.getElementById('oa-inspector')));
   disposers.push(wireSources(floats, document.getElementById('oa-inspector')));
-  disposers.push(wireProvenance(floats));
-  // The server bar under the map. New profiles go onto the same float
-  // objects every view holds, then the map, numbers and slider are redrawn.
-  disposers.push(wireLiveStatus(document.getElementById('oa-live'), {
-    onData(updated, checkedAt) {
-      if (destroyed) return;
-      applyLiveFloats(floats, snapshot, updated, checkedAt);
-      mountMap();
-      renderStats(document.getElementById('oa-stats'), floats);
-      depthControl?.remove();
-      depthControl = createDepthControl(uiLayer, floats);
-      dataVersion.value++;
-    },
-  }));
+  disposers.push(wireProvenance(featured, floats));
   disposers.push(wireProfile());
 
   // The ten-day cycle animation (a general picture, not one float).
@@ -142,7 +142,7 @@ function renderStats(el, floats) {
   const readings = floats.reduce((n, f) => n + f.depthProfile.length, 0);
   const fixes = floats.reduce((n, f) => n + f.trajectory.length, 0);
   const stats = [
-    [String(floats.length), 'Floats on this map', 'floats'],
+    [String(floats.length), 'Featured floats', 'floats'],
     [`${Math.round(deepest).toLocaleString('en-US')}`, 'Deepest reading (dbar)', 'deepest'],
     [`${Math.min(...temps).toFixed(1)} to ${Math.max(...temps).toFixed(1)}`, 'Surface temperature (°C)', 'surface'],
     [readings.toLocaleString('en-US'), 'Readings', 'readings'],

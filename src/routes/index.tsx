@@ -371,10 +371,10 @@ function CalypsoPage() {
               confirm later that not a single number has changed. This runs by itself every day.
             </p>
             <p>
-              Between those daily runs, the bar under the map asks a live Argo server for each
-              float&rsquo;s latest profile when the page opens, and again when you press Update.
-              You can pick the server: Ifremer&rsquo;s ERDDAP, the Argo GDAC (the original files
-              the floats&rsquo; data centres publish), or its copy on Amazon S3. All three use the
+              The small dots are the rest of the fleet: every Argo float that came up in the last
+              7 days, read live from the Argo GDAC&rsquo;s own list of this week&rsquo;s profiles
+              when the page opens. Tap one and the site reads that float&rsquo;s newest profile
+              file straight from the GDAC (or its copy on Amazon S3 if the GDAC is slow), with the
               same rule as the daily file: corrected values where they exist, and only readings
               flagged good.
             </p>

@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals-core';
-import { selectedFloatId, dataVersion } from '../state/store.js';
+import { selectedFloatId } from '../state/store.js';
 import { getDatasetMeta } from '../data/index.js';
 import { openRideDown } from './rideDown.js';
 
@@ -115,7 +115,6 @@ export function wireSources(floats, inspector) {
     disposers.push(() => row.remove());
 
     disposers.push(effect(() => {
-      dataVersion.value; // redraw after the map's Update button
       const f = floats.find((x) => x.wmo === selectedFloatId.value);
       row.replaceChildren();
       row.hidden = !f;

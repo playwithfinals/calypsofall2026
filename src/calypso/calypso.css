@@ -812,13 +812,9 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 .oa-live[data-state="checking"] .oa-live-dot { background: #9aa5a4; animation: oa-live-pulse 1s ease-in-out infinite; }
 .oa-live[data-state="down"] .oa-live-dot { background: #d08a2e; }
 .oa-live-text { flex: 1 1 260px; opacity: 0.75; line-height: 1.5; }
-.oa-live-controls { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
-.oa-live-label { opacity: 0.6; }
-.oa-live-select { font: inherit; color: var(--oa-ink); background: #fff; padding: 5px 8px; border-radius: 8px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--oa-ink) 22%, transparent); max-width: 210px; }
-.oa-live-select:focus-visible, .oa-live-update:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 2px; }
-.oa-live-update { font-size: 12px; padding: 5px 14px; }
-.oa-live-update:disabled { opacity: 0.5; cursor: progress; }
+/* Every float that surfaced this week: small dots under the featured ones. */
+.oa-fleet { fill: var(--oa-ink); fill-opacity: 0.55; pointer-events: none; }
+.oa-fleet-ring { fill: none; stroke: var(--oa-accent); stroke-width: 1.6; pointer-events: none; }
 @keyframes oa-live-pulse { 50% { box-shadow: 0 0 0 4px rgba(47, 158, 110, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .oa-live-dot { animation: none !important; } }
 /* Profile button, top-right corner (like a video-call app's avatar). It sits

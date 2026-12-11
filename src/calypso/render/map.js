@@ -10,7 +10,9 @@ import { getDatasetMeta, snapshotDate } from '../data/index.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-export async function createMap(container, floats) {
+// `onFleetPick(wmo)` is called when someone clicks one of the fleet dots
+// (every float that surfaced this week; see setFleet below).
+export async function createMap(container, floats, { onFleetPick } = {}) {
   const width = container.clientWidth || 960;
   const height = width / 2;
 
@@ -50,6 +52,8 @@ export async function createMap(container, floats) {
   const markersByWmo = []; // one Map<wmo, {g, ring}> per tile
   const terminatorUpdaters = [];
   const trajectoryPaths = []; // one per tile: the selected float's drift track
+  const fleetPaths = []; // one per tile: all fleet dots in a single path
+  const fleetRings = []; // one per tile: the ring around a picked fleet float
   for (const offset of [-width, 0, width]) {
     const tile = document.createElementNS(NS, 'g');
     tile.setAttribute('transform', `translate(${offset},0)`);
@@ -67,6 +71,19 @@ export async function createMap(container, floats) {
     trajectoryPath.setAttribute('opacity', '0');
     tile.appendChild(trajectoryPath);
     trajectoryPaths.push(trajectoryPath);
+
+    // The whole fleet as small dots, under the featured floats. One path
+    // per tile keeps thousands of dots cheap to draw.
+    const fleetPath = document.createElementNS(NS, 'path');
+    fleetPath.setAttribute('class', 'oa-fleet');
+    tile.appendChild(fleetPath);
+    fleetPaths.push(fleetPath);
+    const fleetRing = document.createElementNS(NS, 'circle');
+    fleetRing.setAttribute('class', 'oa-fleet-ring');
+    fleetRing.setAttribute('r', '4');
+    fleetRing.style.display = 'none';
+    tile.appendChild(fleetRing);
+    fleetRings.push(fleetRing);
 
     const floatsGroup = document.createElementNS(NS, 'g');
     const tileMarkers = new Map();
@@ -100,6 +117,48 @@ export async function createMap(container, floats) {
   };
   window.addEventListener('calypso:map-reset', onResetView);
 
+  // The fleet: [wmo, lat, lon, day] rows. Featured floats already have a
+  // marker, so they're left out.
+  const featured = new Set(floats.map((f) => f.wmo));
+  let fleetXY = []; // [wmo, x, y]
+  function setFleet(rows) {
+    fleetXY = rows
+      .filter(([wmo]) => !featured.has(wmo))
+      .map(([wmo, lat, lon]) => {
+        const [x, y] = projection([lon, lat]);
+        return [wmo, x, y];
+      });
+    const r = 1.6;
+    const d = fleetXY.map(([, x, y]) => `M${(x - r).toFixed(1)},${y.toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`).join('');
+    for (const p of fleetPaths) p.setAttribute('d', d);
+    drawRing(selectedFloatId.peek());
+  }
+  function drawRing(wmo) {
+    const hit = fleetXY.find(([w]) => w === wmo);
+    for (const ring of fleetRings) {
+      ring.style.display = hit ? '' : 'none';
+      if (hit) { ring.setAttribute('cx', hit[1]); ring.setAttribute('cy', hit[2]); }
+    }
+  }
+
+  // A click that isn't on a featured float picks the nearest fleet dot,
+  // if there's one within a few pixels. (A drag doesn't count as a click.)
+  const onClick = (event) => {
+    if (!fleetXY.length || event.target.closest?.('.float-marker')) return;
+    const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(world.getScreenCTM().inverse());
+    const x = ((pt.x % width) + width) % width;
+    const k = zoomTransform(svg).k;
+    const reach = (window.matchMedia('(pointer: coarse)').matches ? 14 : 8) / k;
+    let best = null;
+    let bestD = reach * reach;
+    for (const f of fleetXY) {
+      const dd = (f[1] - x) ** 2 + (f[2] - pt.y) ** 2;
+      if (dd < bestD) { bestD = dd; best = f; }
+    }
+    if (best) onFleetPick?.(best[0]);
+  };
+  svg.addEventListener('click', onClick);
+
   // Runs when the depth filter or the selected float changes. Returns a
   // disposer so a remount can clean up first.
   const dispose = effect(() => {
@@ -120,10 +179,13 @@ export async function createMap(container, floats) {
       trajPath.style.opacity = trajD ? '0.5' : '0';
     }
 
+    drawRing(selected);
+
     for (const f of floats) {
       const visible = f.maxDepthDbar <= depthLimit;
       for (const tileMarkers of markersByWmo) {
         const entry = tileMarkers.get(f.wmo);
+        if (!entry) continue; // a fleet float picked from the dots
         entry.g.style.opacity = visible ? '1' : '0';
         entry.g.style.pointerEvents = visible ? 'auto' : 'none';
 
@@ -141,7 +203,16 @@ export async function createMap(container, floats) {
     }
   });
 
-  return { svg, dispose: () => { dispose(); clearInterval(terminatorTimer); window.removeEventListener('calypso:map-reset', onResetView); } };
+  return {
+    svg,
+    setFleet,
+    dispose: () => {
+      dispose();
+      clearInterval(terminatorTimer);
+      window.removeEventListener('calypso:map-reset', onResetView);
+      svg.removeEventListener('click', onClick);
+    },
+  };
 }
 
 function drawLand(tile, path, land) {

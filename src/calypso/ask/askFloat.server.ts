@@ -5,6 +5,7 @@ import { loadArgoFloats } from "../data/index.js";
 import { generateFieldNote } from "../notes/fieldNotes.js";
 import { stripEmDashes, type AskInput } from "./askValidation";
 import { getLatestFloat } from "./liveFloat.server";
+import { loadFleetFloat } from "./fleet.server";
 
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 const MODEL = "openai/gpt-6-astra";
@@ -115,11 +116,22 @@ export function buildAskMessages(float: Float, input: AskInput, dataNote = "") {
 export async function askAboutFloat(input: AskInput, apiKey: string | undefined, signal?: AbortSignal): Promise<AskResult> {
   if (!apiKey) return { error: "Asking questions isn't set up on this copy of the site yet." };
   const bundled = (loadArgoFloats() as Float[]).find((f: Float) => f.wmo === input.wmo);
-  if (!bundled) return { error: "That float isn't in this dataset." };
-  const { float, live, server } = await getLatestFloat(bundled, input.source ?? "auto");
-  const dataNote = live
-    ? `Fetched live from ${server} just now. The map on the page still shows the snapshot from ${bundled.time.slice(0, 10)}.`
-    : `From the site's data snapshot (the float's profile from ${bundled.time.slice(0, 10)}).`;
+  let float: Float;
+  let dataNote: string;
+  if (bundled) {
+    const latest = await getLatestFloat(bundled);
+    float = latest.float;
+    dataNote = latest.live
+      ? `Fetched live from ${latest.server} just now. The map on the page still shows the snapshot from ${bundled.time.slice(0, 10)}.`
+      : `From the site's data snapshot (the float's profile from ${bundled.time.slice(0, 10)}).`;
+  } else {
+    // Any other float that surfaced this week: its newest profile file,
+    // read straight from the Argo GDAC.
+    const fleetFloat = await loadFleetFloat(input.wmo).catch(() => null);
+    if (!fleetFloat) return { error: "Couldn't load that float's readings right now. Try again in a moment." };
+    float = fleetFloat;
+    dataNote = "Read live from the float's newest profile file on the Argo GDAC just now.";
+  }
 
   const runIdFetch = createLovableAiGatewayRunIdFetch();
   const provider = createOpenAI({

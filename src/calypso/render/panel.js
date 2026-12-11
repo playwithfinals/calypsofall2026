@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals-core';
-import { selectedFloatId, dataVersion } from '../state/store.js';
+import { selectedFloatId } from '../state/store.js';
 import { theme } from '../theme.js';
 import { generateFieldNote } from '../notes/fieldNotes.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
@@ -29,7 +29,6 @@ export function createInfoPanel(container, floats) {
   let typeTimer = null;
 
   return effect(() => {
-    dataVersion.value; // redraw after the map's Update button
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
     clearInterval(typeTimer);
 
@@ -38,7 +37,9 @@ export function createInfoPanel(container, floats) {
       return;
     }
     panel.hidden = false;
-    const snap = snapshotDate();
+    // A float read live from the fleet is measured from now, not from the
+    // snapshot day.
+    const snap = float.liveServer ? new Date() : snapshotDate();
     const { daysSince, status } = getFleetStatus(float, snap);
     // One format for each number everywhere on the page: 6.2°C, 1,176 dbar, Nov 12, 2026.
     const depth = Math.round(float.maxDepthDbar).toLocaleString('en-US');
@@ -54,7 +55,7 @@ export function createInfoPanel(container, floats) {
     // The fallback sample is old (some floats from 2013), so skip the
     // "gone quiet" status for it.
     const statusLine = isLiveDataset
-      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysText} before the data was collected</button> · ${status}</div>`
+      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysText} ${float.liveServer ? 'ago' : 'before the data was collected'}</button> · ${status}</div>`
       : `<div class="oa-panel-row" style="opacity: 0.6">Historical reference profile</div>`;
     panel.innerHTML = `
       <div class="oa-panel-title">Float ${float.wmo}<button type="button" class="oa-panel-close" aria-label="Close the float log" title="Close">×</button></div>

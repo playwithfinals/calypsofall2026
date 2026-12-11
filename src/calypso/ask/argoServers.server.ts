@@ -21,12 +21,6 @@ const TIMEOUT_MS = 10000; // GDAC listings for long-lived floats can take severa
 const LOOKBACK_DAYS = 12; // ERDDAP query window when we have no profile yet
 const MAX_LOOKBACK_DAYS = 60; // never ask for more than this, to keep queries light
 
-// Small requests used by the status panel to see if each server answers.
-export const PING_URLS: Record<ServerId, string> = {
-  erddap: "https://erddap.ifremer.fr/erddap/version",
-  gdac: `${GDAC}/dac/`,
-  s3: `${S3}/?list-type=2&prefix=pub/dac/&max-keys=1`,
-};
 
 type Reading = { pressureDbar: number; temperatureC: number; salinityPsu: number };
 export type LatestProfile = {
@@ -112,34 +106,6 @@ async function fromErddap(
   if (res.status === 404) return null; // ERDDAP's answer for "no matching rows"
   if (!res.ok) throw new Error(`ERDDAP ${res.status}`);
   return parseErddapCsv(await res.text());
-}
-
-// One small ERDDAP query for many floats: which of them have a profile
-// newer than the one we hold? Returns the set of those floats (empty if
-// none). Throws if ERDDAP doesn't answer. About 1 s and a few kB, instead
-// of one query per float.
-export async function erddapFloatsWithNewer(
-  held: { wmo: number; time: string }[],
-  fetchImpl: typeof fetch = fetch,
-): Promise<Set<number>> {
-  if (!held.length) return new Set();
-  const since = held.map((f) => erddapStart(f.time)).sort()[0]!;
-  const ids = held.map((f) => Math.trunc(f.wmo)).join("|");
-  const query = `platform_number,time&platform_number=~"(${ids})"&time>${since}&distinct()`;
-  const res = await fetchImpl(`${ERDDAP}?${encodeURI(query).replace(/\|/g, "%7C")}`, {
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (res.status === 404) return new Set(); // no rows: nothing new anywhere
-  if (!res.ok) throw new Error(`ERDDAP ${res.status}`);
-  const latestHeld = new Map(held.map((f) => [Math.trunc(f.wmo), Date.parse(f.time)]));
-  const newer = new Set<number>();
-  for (const line of (await res.text()).trim().split("\n").slice(2)) {
-    const [wmo, time] = line.split(",");
-    const w = Number(wmo);
-    const t = Date.parse(time ?? "");
-    if (latestHeld.has(w) && t > latestHeld.get(w)!) newer.add(w);
-  }
-  return newer;
 }
 
 // ---- GDAC files (Ifremer and S3) -----------------------------------------

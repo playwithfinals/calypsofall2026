@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals-core';
-import { selectedFloatId, dataVersion } from '../state/store.js';
+import { selectedFloatId } from '../state/store.js';
 
 // "Drift replay": where the selected float surfaced over its last cycles
 // (about ten days apart), drawn still on a small chart with coordinates,
@@ -86,7 +86,6 @@ export function wireDriftReplay(host, floats) {
   const stop = effect(() => {
     stopPlay();
     const myToken = ++token;
-    dataVersion.value; // redraw after the map's Update button
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
     const raw = float?.trajectory || [];
     if (raw.length < 2) { box.hidden = true; box.replaceChildren(); return; }

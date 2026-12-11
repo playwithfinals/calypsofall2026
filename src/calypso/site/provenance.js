@@ -108,6 +108,14 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
       const { daysSince } = getFleetStatus(float, now);
       const passed = daysSince < 1 ? 'Less than a day passed'
         : `${daysSince} whole ${daysSince === 1 ? 'day' : 'days'} passed`;
+      if (float.liveServer) {
+        return {
+          lines: [
+            `${passed} between this profile, at ${utcClock(float.time)} UTC on ${utcDay(float.time)}, and now. It was read live from the float's newest file on the ${float.liveServer}.`,
+            'A float comes up about every 10 days, so up to 15 days counts as on schedule, up to 30 as overdue, and anything longer as gone quiet.',
+          ],
+        };
+      }
       return {
         lines: [
           `${passed} between this profile, at ${utcClock(float.time)} UTC on ${utcDay(float.time)}, and the moment the data on this page was collected${meta.generatedAt ? ` (${utcDay(meta.generatedAt)})` : ''}.`,
@@ -122,7 +130,9 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
 
 const FLOAT_KEYS = new Set(['temp', 'depth', 'time', 'age']);
 
-export function wireProvenance(floats) {
+// `floats` are the featured floats (the numbers above the map); `lookup`
+// also has any fleet float opened from the map.
+export function wireProvenance(floats, lookup = floats) {
   const meta = getDatasetMeta();
   const used = SERVERS.find((s) => s.source === meta.source);
 
@@ -161,9 +171,9 @@ export function wireProvenance(floats) {
 
   const open = (btn, viaKeyboard) => {
     const key = btn.dataset.how;
-    const float = FLOAT_KEYS.has(key) ? floats.find((f) => f.wmo === selectedFloatId.value) : null;
+    const float = FLOAT_KEYS.has(key) ? lookup.find((f) => f.wmo === selectedFloatId.value) : null;
     if (FLOAT_KEYS.has(key) && !float) return;
-    const said = explain(key, { floats, meta, float, now: snapshotDate() });
+    const said = explain(key, { floats, meta, float, now: float?.liveServer ? new Date() : snapshotDate() });
     if (!said) return;
 
     close(false);
