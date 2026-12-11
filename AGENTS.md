@@ -31,6 +31,7 @@ use the editor.
 
 ## Project rules
 
+- Lovable builds and publishes the site from the `lovable-sync` branch, not `main`. Keep the two the same: push work to both (main is a fast-forward of lovable-sync). The daily data job commits to `lovable-sync` and then fast-forwards `main`. A new version goes live only after "Publish → Update" in Lovable.
 - The calypso page is the original vanilla-JS DOM modules under `src/calypso/`, booted from `src/routes/index.tsx` via `bootCalypso()` in a `useEffect`; keep module top-levels free of DOM access so SSR can import them, and return disposers from anything that adds effects or listeners.
 - `src/styles.css` loads Tailwind theme + utilities without preflight, because `src/calypso/calypso.css` relies on browser default spacing and `content-box` sizing.
 - Calypso CSS variables are namespaced `--oa-*` and defined in `src/styles.css` so they never collide with the shadcn tokens.

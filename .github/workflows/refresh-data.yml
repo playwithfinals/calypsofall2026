@@ -1,6 +1,8 @@
 # Takes a fresh snapshot of real Argo floats every day and commits it,
 # so the site stays current without anyone running the pipeline by hand.
-# The commit lands on main, which syncs to Lovable.
+# Lovable builds the site from the lovable-sync branch, so the job starts
+# from that branch (which also holds any edits made in Lovable), commits
+# there, and then brings main up to the same commit.
 #
 # Safe by design: it only commits when a live server answered (never the
 # old fallback sample), the data's check code verifies, and the tests and
@@ -39,7 +41,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: lovable-sync
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -101,6 +104,14 @@ jobs:
           src=$(jq -r .source src/calypso/data/argo_sample.json)
           day=$(jq -r .generated_at src/calypso/data/argo_sample.json)
           git commit -m "Refresh float data ($day, $src)"
-          # If main moved during the run, put this commit on top of it.
-          git pull --rebase origin main
-          git push
+          # If the branch moved during the run, put this commit on top of it.
+          git pull --rebase origin lovable-sync
+          git push origin HEAD:lovable-sync
+          # Keep main the same as lovable-sync. If main has commits that
+          # lovable-sync lacks, leave main alone and say so.
+          git fetch origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            git push origin HEAD:main
+          else
+            echo "::notice::main has commits lovable-sync doesn't; merge them into lovable-sync to publish them."
+          fi
