@@ -3,11 +3,11 @@ import { selectedFloatId } from '../state/store.js';
 import { getDatasetMeta } from '../data/index.js';
 import { openRideDown } from './rideDown.js';
 
-// Where the data comes from, said plainly and linked. Two small pieces:
-// 1. an (i) on the "This session" line that lists every server the
-//    pipeline can use, marking the one this dataset actually came from;
-// 2. a line under the selected float naming its server, the national
-//    centre that processes its data, and links to its raw readings.
+// Where the data comes from:
+// 1. "All sources" on the data line lists every server the script can
+//    use and marks the one this data came from.
+// 2. A line under the selected float names its server and data centre
+//    and links to its raw readings.
 
 export const SERVERS = [
   { source: 'live ERDDAP', name: 'Ifremer ERDDAP', what: 'Live query server, tried first', url: 'https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.html' },
@@ -66,8 +66,7 @@ function serverList(meta) {
   foot.className = 'oa-src-list-foot';
   foot.append('The script tries them in this order and writes down which one answered. The floats themselves belong to the ', ext('https://argo.ucsd.edu', 'Argo Program'), '.');
   box.append(ol, foot);
-  // Tamper evidence: a short check code from the hash the pipeline stamped
-  // on the float data (full SHA-256 on hover, for anyone who wants it).
+  // Short check code from the data's SHA-256 (full hash on hover).
   if (meta.sha256) {
     const fp = document.createElement('p');
     fp.className = 'oa-src-list-foot';

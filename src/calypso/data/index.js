@@ -1,7 +1,6 @@
 import raw from './argo_sample.json';
 
-// Everything the render/state layers know about Argo data comes through
-// here — nobody else touches the JSON file directly.
+// The only module that reads the data file.
 export function loadArgoFloats() {
   return raw.floats.map((f) => ({
     wmo: f.wmo,
@@ -15,9 +14,7 @@ export function loadArgoFloats() {
       temperatureC: f.temperature_c[i],
       salinityPsu: f.salinity_psu[i],
     })),
-    // Real drift history -- oldest to newest. Empty for a dataset
-    // generated before trajectory extraction existed, so older JSON
-    // files degrade gracefully instead of breaking.
+    // Drift history, oldest to newest. Empty for older data files.
     trajectory: f.trajectory || [],
     // The national Data Assembly Centre that processes this float's data
     // (e.g. 'aoml'), when the pipeline could look it up.
@@ -25,19 +22,14 @@ export function loadArgoFloats() {
   }));
 }
 
-// The moment the data snapshot was taken (end of the day the pipeline
-// ran, UTC). Float ages are measured from here, not from today, so the
-// page stays true however long it runs without a data refresh. Falls
-// back to now for a file without a date.
+// When the snapshot was taken (end of that UTC day). Float ages are
+// measured from here, so they stay right without a refresh.
 export function snapshotDate() {
   const d = raw.generated_at ? new Date(`${raw.generated_at}T23:59:59Z`) : null;
   return d && !Number.isNaN(d.getTime()) ? d : new Date();
 }
 
-// Where this dataset actually came from, honestly -- the pipeline
-// writes this itself (see pipeline/build_dataset.py's main()), so
-// this reports the real source, never a guess. Falls back gracefully
-// for a JSON file generated before this field existed.
+// Where the data came from, as written by pipeline/build_dataset.py.
 export function getDatasetMeta() {
   return {
     source: raw.source || 'unknown (older dataset file, predates source tracking)',

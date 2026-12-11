@@ -6,11 +6,7 @@ import { getFleetStatus } from '../notes/fleetHealth.js';
 import { getDatasetMeta, snapshotDate } from '../data/index.js';
 import { temperatureDepthChart, temperatureSalinityChart } from '../site/profileCharts.js';
 
-// Defense in depth: float.time is the one string field from the data
-// pipeline that lands in innerHTML below unescaped. In practice it's
-// always a real Argo timestamp, never attacker-controllable — but
-// escaping it costs nothing and means this template can never become
-// an injection point even if that assumption is ever wrong.
+// float.time goes into innerHTML below, so escape it to be safe.
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -19,10 +15,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// A second view of the same data the map already has — proves the
-// "one signal, every view updates" claim rather than just asserting
-// it. Reads only from the signal + the float list; never touches the
-// map's DOM or internals.
+// The float log under the map. Reads only the store and the float list.
 export function createInfoPanel(container, floats) {
   const panel = document.createElement('div');
   panel.className = 'oa-panel';
@@ -34,7 +27,7 @@ export function createInfoPanel(container, floats) {
   });
 
   let typeTimer = null;
-  let selectionToken = 0; // bumped every selection change, guards against a slow/live-API response landing after the user has already moved on
+  let selectionToken = 0; // bumped on each selection so a late note is ignored
 
   return effect(() => {
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
@@ -60,11 +53,8 @@ export function createInfoPanel(container, floats) {
     const statusColor = status === 'reporting on schedule' ? theme.cold
       : status === 'overdue' ? theme.accent
       : theme.warm;
-    // The bundled reference sample is real but historical (some
-    // floats date to 2013) -- "gone quiet" would be technically true
-    // for every one of them but reads as broken, not as "this is old
-    // demo data." Live-tracking language only makes sense for a
-    // dataset that's actually live.
+    // The fallback sample is old (some floats from 2013), so skip the
+    // "gone quiet" status for it.
     const statusLine = isLiveDataset
       ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysText} before the data was collected</button> · ${status}</div>`
       : `<div class="oa-panel-row" style="opacity: 0.6">Historical reference profile</div>`;
@@ -78,7 +68,6 @@ export function createInfoPanel(container, floats) {
       ${temperatureDepthChart(float.depthProfile, tempColor(float.surfaceTempC))}
       <div class="oa-panel-chart-label">Temperature vs salinity <span class="oa-panel-chart-note">psu: about grams of salt per kg of water</span></div>
       ${temperatureSalinityChart(float.depthProfile)}
-      <div class="oa-panel-chart-label">Notes from the deep</div>
       <div class="oa-field-note" id="oa-field-note">\u2026</div>
       <div class="oa-note-source" id="oa-note-source"></div>
     `;
@@ -87,26 +76,20 @@ export function createInfoPanel(container, floats) {
     drawInLines(panel);
 
     getFieldNote(float).then(({ text, source }) => {
-      if (myToken !== selectionToken) return; // selection (or mode) moved on while this was in flight — drop it
+      if (myToken !== selectionToken) return; // a different float is selected now
       const noteEl = panel.querySelector('#oa-field-note');
       if (noteEl) typeTimer = typewrite(noteEl, text);
       const sourceEl = panel.querySelector('#oa-note-source');
       if (sourceEl) {
-        sourceEl.textContent = source === 'live'
-          ? 'Written by AI from this float\u2019s own numbers'
-          : 'Written by simple rules from this float\u2019s own numbers';
-        sourceEl.title = source === 'live'
-          ? 'Lovable AI wrote this from this float\u2019s real readings, nothing else.'
-          : 'A small built-in rule set wrote this from this float\u2019s real readings, with no AI call.';
+        sourceEl.textContent = source === 'live' ? 'Written by AI' : 'Written by simple rules';
+        sourceEl.title = 'Uses only this float\u2019s own numbers.';
       }
     });
   });
 }
 
-// Types the field note in a few characters at a time — the one
-// motion tying this panel back to the hand-drawn ring on the map.
-// Cleared and restarted on every selection change so a fast click
-// through several floats never leaves stale timers running.
+// Types the note out a few characters at a time. Restarted on every
+// selection so fast clicking never leaves timers running.
 function typewrite(el, text) {
   let i = 0;
   const id = setInterval(() => {
@@ -117,11 +100,10 @@ function typewrite(el, text) {
   return id;
 }
 
-// The two charts themselves live in site/profileCharts.js (plain ink plots).
+// The charts are in site/profileCharts.js.
 
-// The chart lines draw themselves in once, when a float is picked, along
-// their real measured length. Skipped for reduced motion, and quietly
-// skipped where SVG geometry isn't available.
+// Chart lines draw in once when a float is picked. Skipped for reduced
+// motion or where SVG geometry isn't available.
 function drawInLines(panel) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   for (const line of panel.querySelectorAll('.oa-chart polyline')) {

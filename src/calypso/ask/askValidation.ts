@@ -32,10 +32,9 @@ export function stripEmDashes(text: string): string {
   return text.replace(/\s*\u2014\s*/g, ", ").replace(/\u2013/g, "-");
 }
 
-// Questions and answers are saved for the research project (the page no
-// longer shows them). Anything that looks like a link, contact details, a
-// jailbreak attempt, or abuse is still answered for the visitor, but saved
-// flagged (is_public = false), so it is set aside for review before any use.
+// Questions and answers are saved for the research project. Anything that
+// looks like a link, contact details, a jailbreak or abuse is still
+// answered but saved flagged (is_public = false) for review.
 const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|ru|xyz|top|info|biz|gg|ly)\b/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 // Real phone shapes only (+country code, (555) 123-4567, 555-123-4567), so

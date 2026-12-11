@@ -1,8 +1,6 @@
-// A small fixed-window rate limiter for the public AI endpoints, so a
-// script can't burn through the AI credits. It counts in this server
-// instance's memory, which is best effort on serverless hosting (each
-// instance keeps its own count); a hosting-level rule (e.g. a Cloudflare
-// rate-limiting rule on the server-function path) is the stronger layer.
+// Simple per-minute rate limit for the AI endpoints so a script can't use
+// up the AI credits. Counts are kept in memory per server instance, so
+// it's best effort.
 
 type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();

@@ -1,6 +1,5 @@
-// Request validation for the live field-note endpoint. Real range checks, not just type checks:
-// this endpoint is public, and `time` is interpolated into the model
-// prompt, so junk or oversized input is rejected before any API call.
+// Checks the AI note request. The endpoint is public and `time` goes into
+// the prompt, so bad or oversized input is rejected before any AI call.
 
 export type FieldNoteInput = {
   wmo: number | string;

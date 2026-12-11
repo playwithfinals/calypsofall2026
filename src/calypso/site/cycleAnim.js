@@ -3,7 +3,7 @@ import { valueAt } from './profileFeatures.js';
 // Fig. 1, the ten day cycle, as a moving diagram. Drawn for this page in
 // the visual language of the Argo cycle diagram by Thomas Haessig (same
 // palette, numbered callouts, depth axis and profile panel), with two
-// differences: the float actually travels the path, and the temperature
+// differences: the float moves along the path, and the temperature
 // and salinity curves on the right draw in as it rises. Like the original,
 // the curves are typical shapes, not any one float's data, so no values
 // are printed for them. Cycle facts from argo.ucsd.edu/how-do-floats-work.
@@ -93,7 +93,7 @@ export function wireCycleAnim(host) {
   if (!host) return () => {};
   // Typical shapes, as in the original diagram: temperature warm in a
   // mixed surface layer and falling off with depth; salinity dipping to a
-  // minimum around 800 m and recovering below. Unitless on purpose.
+  // minimum around 800 m and recovering below. No units.
   const prof = Array.from({ length: 81 }, (_, i) => {
     const p = i * 25;
     return {
@@ -349,7 +349,7 @@ export function wireCycleAnim(host) {
     }
   }
 
-  const SECONDS = 30; // unhurried: long enough to read each step as it lights up
+  const SECONDS = 30; // long enough to read each step
   // It runs only while on screen and not paused by the reader. Reduced
   // motion starts paused on a still frame with the curves drawn, like
   // the printed diagram; the button can still play it.

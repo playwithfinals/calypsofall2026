@@ -1,12 +1,8 @@
 import { effect, signal } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 
-// One earned callback, once, from real session behavior — not a
-// running commentary. In-memory only, on purpose: this is about
-// noticing something true about the last few minutes, not building a
-// persistent profile of the visitor. Same transparent, threshold-
-// based philosophy as fieldNotes.js — real logic, readable, no
-// hidden model call for this piece.
+// Shows one short remark, once, based on what the visitor clicked.
+// Kept in memory only; nothing is saved.
 export const sessionInsight = signal(null); // string | null
 
 const TEMP_BAND = (tempC) => (tempC < 15 ? 'cold' : tempC > 22 ? 'warm' : 'mid');
@@ -25,7 +21,7 @@ function maybeSpeak(floats) {
   let insight = null;
 
   if (distinctWmos.size < clicks.length) {
-    // clicked the same float more than once — genuine returning interest
+    // clicked the same float more than once
     insight = 'You came back to the same float. \u201cRide it down\u201d under its log steps through its profile one depth at a time.';
   } else if (dominantBand && dominantBand[1] >= 3 && dominantBand[0] !== 'mid') {
     insight = dominantBand[0] === 'cold'

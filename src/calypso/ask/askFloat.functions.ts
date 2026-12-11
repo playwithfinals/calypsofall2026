@@ -4,13 +4,11 @@ import { needsReview, validateAskInput } from "./askValidation";
 import { askAboutFloat } from "./askFloat.server";
 import { allowRequest, clientKey } from "./rateLimit.server";
 
-// Visitor question about one float. The server looks the float up in
-// the bundled dataset itself, so the model only ever sees real numbers.
-// Every answered question is saved to the community log; only this
-// server path can write there, so a saved answer always came from a real
-// model call on real readings. Answers that look like links, contact
-// details, jailbreak attempts or abuse are saved hidden (is_public =
-// false) and only show up publicly once approved.
+// A visitor's question about one float. The server looks the float up in
+// the bundled data, so the model only sees real numbers. Answers are
+// saved to community_questions (private; only this server code writes
+// there). Ones that look like links, contact details, jailbreaks or abuse
+// are saved with is_public = false so they're set aside for review.
 export const requestFloatAnswer = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => {
     const valid = validateAskInput(data);

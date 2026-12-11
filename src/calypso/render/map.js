@@ -18,14 +18,8 @@ export async function createMap(container, floats) {
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('width', '100%');
   svg.setAttribute('height', '100%');
-  // 'meet' (the default) shows the WHOLE viewBox letterboxed inside
-  // the available box whenever the aspect ratios don't match exactly
-  // -- that's the actual cause of the black bar in fullscreen (a real
-  // screen is rarely exactly 2:1). 'slice' fills the box completely
-  // instead, cropping a little content on one axis rather than
-  // leaving a gap. Since the map's own content (ocean rect, land,
-  // floats) already fills its viewBox edge-to-edge, a small crop is
-  // invisible; a black gap isn't.
+  // 'slice' fills the box and crops a little, so fullscreen never shows
+  // black bars when the screen isn't exactly 2:1.
   svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
   container.appendChild(svg);
 
@@ -48,16 +42,14 @@ export async function createMap(container, floats) {
   world.setAttribute('id', 'oa-world');
   svg.appendChild(world);
 
-  // Static content (land, geographic lines, marine labels) is built once
-  // per tile and never touched again. Float markers are also built once
-  // — the reactive layer below only ever toggles their opacity and the
-  // selection ring, never tears them down. That's what makes the depth
-  // filter fade instead of hard-cut: CSS transitions the opacity change.
+  // Land, lines, labels and float markers are built once per tile. The
+  // effect below only changes marker opacity and the selection ring, so
+  // the depth filter fades instead of cutting.
   const labelEls = [];
   const isLive = getDatasetMeta().source.startsWith('live');
   const markersByWmo = []; // one Map<wmo, {g, ring}> per tile
   const terminatorUpdaters = [];
-  const trajectoryPaths = []; // one path per tile, shows the selected float's real drift history
+  const trajectoryPaths = []; // one per tile: the selected float's drift track
   for (const offset of [-width, 0, width]) {
     const tile = document.createElementNS(NS, 'g');
     tile.setAttribute('transform', `translate(${offset},0)`);
@@ -66,8 +58,7 @@ export async function createMap(container, floats) {
     labelEls.push(...drawMarineLabels(tile, projection, marine));
     terminatorUpdaters.push(createTerminatorLayer(tile, projection));
 
-    // Drawn before the floats group so the trajectory line sits
-    // underneath the markers, not on top of them.
+    // Drawn before the floats so the track sits under the markers.
     const trajectoryPath = document.createElementNS(NS, 'path');
     trajectoryPath.setAttribute('class', 'oa-trajectory');
     trajectoryPath.setAttribute('fill', 'none');
@@ -82,12 +73,8 @@ export async function createMap(container, floats) {
     floats.forEach((f, i) => {
       const [x, y] = projection([f.lon, f.lat]);
       const g = makeFloatMarker(x, y, f, bobFor(f, isLive, snapshotDate()));
-      // A one-time "materializing" entrance on map (re)build, staggered
-      // per float. Deliberately animates transform, not opacity --
-      // the depth filter already owns opacity via inline styles, and
-      // fighting that with a second animated property would be
-      // fragile. Transform is a completely separate channel, so
-      // there's no conflict to reason about at all.
+      // Entrance animation, staggered per float. Uses transform because the
+      // depth filter already controls opacity.
       g.classList.add('oa-marker-spawn');
       g.style.animationDelay = `${i * 12}ms`;
       floatsGroup.appendChild(g);
@@ -99,36 +86,27 @@ export async function createMap(container, floats) {
     world.appendChild(tile);
   }
 
-  // Real time, not animation trickery: recompute the actual solar
-  // terminator once a minute. Immediate first call so it's correct
-  // on load, not blank for 60 seconds.
+  // Recompute the day/night line once a minute, starting now.
   for (const update of terminatorUpdaters) update();
   const terminatorTimer = setInterval(() => {
     for (const update of terminatorUpdaters) update();
   }, 60_000);
 
   const zoomBehavior = wireZoom(svg, world, width, height, labelEls);
-  // The reset button under the fullscreen button sends this event: back to
-  // the whole world, and no float selected (which closes the float log).
+  // The reset button: back to the whole world, no float selected.
   const onResetView = () => {
     select(svg).call(zoomBehavior.transform, zoomIdentity);
     selectedFloatId.value = null;
   };
   window.addEventListener('calypso:map-reset', onResetView);
 
-  // The one reactive layer: re-runs whenever maxDepthFilter or
-  // selectedFloatId changes. It never rebuilds markers — just toggles
-  // visibility (which CSS fades) and the one selection ring. The
-  // dispose function is returned so a caller that remounts the map
-  // (e.g. on resize) can clean this up first rather than leaking it.
+  // Runs when the depth filter or the selected float changes. Returns a
+  // disposer so a remount can clean up first.
   const dispose = effect(() => {
     const depthLimit = maxDepthFilter.value;
     const selected = selectedFloatId.value;
 
-    // The real drift path -- only for whichever float is currently
-    // selected, so it reads as "this float's story" rather than a
-    // busy tangle of every float's history at once. Simplicity over
-    // showing everything at once, on purpose.
+    // Only the selected float's drift track is drawn.
     const selectedFloat = floats.find((f) => f.wmo === selected);
     const points = selectedFloat?.trajectory || [];
     const trajD = points.length > 1
@@ -150,7 +128,7 @@ export async function createMap(container, floats) {
         entry.g.style.pointerEvents = visible ? 'auto' : 'none';
 
         const shouldRing = visible && f.wmo === selected;
-        // The picked float wobbles gently on the water (CSS: .is-selected).
+        // The picked float wobbles on the water (CSS: .is-selected).
         if (shouldRing && !entry.ring) {
           entry.ring = true;
           entry.g.classList.add('is-selected');
@@ -193,27 +171,18 @@ function drawGeographicLines(tile, path, lines, offset) {
     p.setAttribute('stroke-dasharray', '1 3');
     g.appendChild(p);
 
-    // The label needs its OWN path to follow, separate from the
-    // visible line above. For a simple line (Equator, tropics, the
-    // circles) that's the same geometry either way. The International
-    // Date Line is the one exception: real Argo-style geographic data
-    // splits it into several disconnected segments crossing the
-    // antimeridian, and one of those segments is a near-zero-length
-    // sliver. A <textPath> following the FULL multi-segment path
-    // would start the label right on that degenerate sliver, making
-    // it render bunched-up and illegible. Labeling a single clean
-    // segment instead — the longest one — fixes that without changing
-    // how the line itself is drawn.
+    // The label follows its own path. For the Date Line, which is split
+    // into several pieces, it uses the longest piece; one piece is tiny
+    // and would bunch the text up.
     const labelId = `${id}-label`;
     const labelPath = document.createElementNS(NS, 'path');
     labelPath.setAttribute('id', labelId);
     labelPath.setAttribute('d', longestSegmentPath(path, feature));
     labelPath.setAttribute('fill', 'none');
-    labelPath.setAttribute('stroke', 'none'); // invisible — exists only for textPath to follow
+    labelPath.setAttribute('stroke', 'none'); // invisible, only for the label to follow
     g.appendChild(labelPath);
 
-    // The Date Line wiggles around island groups, so text along it
-    // turns into a scribble. Its dotted line is self-explanatory.
+    // No label on the Date Line: it zigzags around islands.
     if (feature.geometry.type === 'MultiLineString') return;
     const text = document.createElementNS(NS, 'text');
     text.setAttribute('font-size', '8');
@@ -222,8 +191,7 @@ function drawGeographicLines(tile, path, lines, offset) {
     text.setAttribute('fill', theme.ink);
     const textPath = document.createElementNS(NS, 'textPath');
     textPath.setAttributeNS('http://www.w3.org/1999/xlink', 'href', `#${labelId}`);
-    // Stagger labels along their lines so they never stack at the
-    // left edge; the vertical Date Line label sits mid-ocean instead.
+    // Spread labels along their lines so they don't stack at the left edge.
     const isVertical = feature.geometry.type === 'MultiLineString';
     textPath.setAttribute('startOffset', isVertical ? '30%' : `${4 + (i % 5) * 17}%`);
     textPath.textContent = feature.properties.name;
@@ -233,17 +201,11 @@ function drawGeographicLines(tile, path, lines, offset) {
   tile.appendChild(g);
 }
 
-// Returns the `d` string for a feature's longest single segment. For
-// an ordinary LineString this is just the normal projected path. For
-// a MultiLineString (only the International Date Line, in practice)
-// it picks the segment with the most coordinate points — a simple,
-// cheap proxy for "longest" that's accurate enough here, since the
-// real segments in this data differ by 4-8x in point count, not by
-// a close margin.
+// Path for a feature's longest piece (the one with the most points).
+// Only the Date Line has more than one piece.
 function longestSegmentPath(pathGen, feature) {
   if (feature.geometry.type !== 'MultiLineString') {
-    // Some lines (the polar circles) are stored east-to-west, which
-    // renders their labels upside down. Run them west-to-east instead.
+    // The polar circles are stored east to west, which flips their labels.
     const c = feature.geometry.coordinates;
     if (c.length > 1 && c[0][0] > c[c.length - 1][0]) {
       return pathGen({ type: 'LineString', coordinates: [...c].reverse() });
@@ -261,9 +223,7 @@ function longestSegmentPath(pathGen, feature) {
   return best;
 }
 
-// Two zoom tiers, not full collision detection: the 7 major oceans
-// always show; the other 22 seas/gulfs/bays only appear once zoomed
-// in enough that the map is no longer crowded.
+// The 7 oceans always show; the 22 smaller seas appear once zoomed in.
 function drawMarineLabels(tile, projection, marine) {
   const els = [];
   for (const feature of marine.features) {
@@ -285,26 +245,15 @@ function drawMarineLabels(tile, projection, marine) {
   return els;
 }
 
-// Direct manipulation — wheel, drag, or pinch — plus horizontal wrap:
-// once the pan drifts past one tile-width, snap it back by exactly one
-// tile-width. Since the three tiles are identical, that snap is
-// invisible, and the map effectively scrolls forever.
-//
-// Vertically there's no wrap — the map has real top and bottom edges
-// (the poles) — so translateExtent is locked tight to the map's own
-// content height. Horizontally it stays unconstrained on purpose; the
-// wrap-snap above is what makes it feel infinite instead of the zoom
-// behavior's own bounds.
+// Wheel, drag and pinch zoom. Panning wraps sideways: past one tile
+// width it snaps back by exactly one tile, which you can't see because
+// the tiles are identical. No vertical wrap; the poles are the edges.
 function wireZoom(svg, world, width, height, labelEls) {
   const behavior = zoom()
     .scaleExtent([1, 8])
     .translateExtent([[-Infinity, 0], [Infinity, height]])
     .filter((event) => {
-      // A plain vertical wheel/trackpad scroll still zooms, same as
-      // before. A horizontal component means a two-finger sideways
-      // swipe — that gets handled as a pan by the listener below
-      // instead, so it behaves like normal trackpad scrolling rather
-      // than zooming sideways.
+      // Vertical scroll zooms; sideways swipes pan (handled below).
       if (event.type === 'wheel') return event.deltaX === 0;
       return !event.button;
     })
@@ -325,11 +274,8 @@ function wireZoom(svg, world, width, height, labelEls) {
     });
   select(svg).call(behavior);
 
-  // Horizontal trackpad swipe (or any wheel event with a horizontal
-  // component) pans instead of zooming. Goes through the same zoom
-  // behavior via translateBy, so it still respects translateExtent
-  // and still triggers the wrap-snap logic above — one code path,
-  // not a second parallel implementation.
+  // Sideways swipes pan through the zoom behavior, so the limits and
+  // the wrap still apply.
   select(svg).on('wheel', (event) => {
     if (event.deltaX === 0) return; // zoom behavior's own filter handles this case
     event.preventDefault();
@@ -344,8 +290,7 @@ function makeFloatMarker(x, y, f, life) {
   g.setAttribute('class', 'float-marker');
   g.style.cursor = 'pointer';
 
-  // An invisible, larger circle around the dot so it's easy to hit,
-  // especially with a finger (fingers need ~40 px; the dot is 8 px).
+  // A bigger invisible circle so the 8 px dot is easy to tap.
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
   const hit = document.createElementNS(NS, 'circle');
   hit.setAttribute('class', 'oa-float-hit');
@@ -354,7 +299,7 @@ function makeFloatMarker(x, y, f, life) {
   hit.setAttribute('r', coarse ? 16 : 9);
   g.appendChild(hit);
 
-  // body takes the hover/press/dip; the dot inside it bobs (site/floatLife.js).
+  // The body takes hover and press; the dot inside bobs (site/floatLife.js).
   const body = document.createElementNS(NS, 'g');
   body.setAttribute('class', 'oa-float-body');
   const dot = document.createElementNS(NS, 'circle');
@@ -371,10 +316,8 @@ function makeFloatMarker(x, y, f, life) {
   body.appendChild(dot);
   g.appendChild(body);
 
-  // Selection lives in the shared signal, not local state — that's
-  // what lets the info panel react to the same click. The ring itself
-  // is added/removed by the effect in createMap, not here — this
-  // marker is built once and never rebuilt.
+  // Selection goes in the shared store so the float log reacts too. The
+  // ring is added by the effect in createMap.
   g.addEventListener('click', () => {
     const wasSelected = selectedFloatId.value === f.wmo;
     selectedFloatId.value = wasSelected ? null : f.wmo;
@@ -387,5 +330,4 @@ function makeFloatMarker(x, y, f, life) {
   return g;
 }
 
-// A hand-drawn-feeling circle, not a perfect one — the one doodle touch,
-// used only on demand, never as decoration.
+// A slightly wobbly hand-drawn circle for the selected float.

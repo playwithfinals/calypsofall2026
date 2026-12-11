@@ -1,19 +1,17 @@
 import type { FieldNoteInput } from "./fieldNoteValidation";
 import { LOVABLE_AI_GATEWAY, LOVABLE_AI_MODEL } from "./lovableAi.server";
 
-// Server-only: asks Lovable AI for one field-journal paragraph from a
-// float's real numbers. The key is read on the server only and never
-// reaches the browser.
+// Server only: asks Lovable AI for a short note from a float's numbers.
+// The key never reaches the browser.
 
 export const FIELD_NOTE_MODEL = LOVABLE_AI_MODEL;
 
 export const FIELD_NOTE_SYSTEM_PROMPT =
-  "You write short field-journal entries for an interactive ocean data " +
-  "map called calypso, aimed at a curious high-schooler. Voice: a " +
-  "marine researcher's logbook, plain language, genuinely interesting, " +
-  "never robotic or corporate, never more than 3 sentences. Never use " +
-  "em dashes; use commas or periods instead. Always work in the exact " +
-  "numbers given to you. Never invent data you were not given.";
+  "You write a short note about one Argo ocean float for calypso, an " +
+  "ocean data map for high-school readers. At most 3 plain, direct " +
+  "sentences, like a researcher's logbook entry. Use the exact numbers " +
+  "given and never invent data. No em dashes, no exclamation marks, no " +
+  "hype words (fascinating, incredible, amazing, journey, dive into).";
 
 const MAX_NOTE_CHARS = 600;
 
@@ -49,7 +47,7 @@ export async function generateLiveFieldNote(
       }),
     });
   } catch (e) {
-    // Logged server-side only; never echoed to the public client.
+    // Logged on the server only, not sent to the browser.
     console.error("Could not reach Lovable AI:", e);
     return { note: null, reason: "unreachable" };
   }

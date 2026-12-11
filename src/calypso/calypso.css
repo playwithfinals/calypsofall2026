@@ -50,11 +50,8 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Real Latin Modern, the same font family used to typeset the
-   project's own written report, converted from the actual OTF files
-   in a real LaTeX distribution rather than approximated. Headings
-   here and the report's own headings share literal font files, not
-   just a similar look. */
+/* Latin Modern, the font of the project report, converted from the
+   original OTF files so the headings match the report. */
 @font-face {
   font-family: 'Latin Modern Roman';
   src: url('/fonts/lmroman10-regular.woff2') format('woff2');
@@ -97,22 +94,17 @@ h1, h2 {
   font-weight: 700;
 }
 
-/* The wordmark gets the real small caps face, the exact same visual
-   effect \textsc{} produces on the report's own title page. Same
-   font family, same design, on both documents. */
+/* The wordmark uses the small caps face, like the report's title page. */
 .oa-wordmark {
   font-family: 'Latin Modern Roman Caps', 'Latin Modern Roman', Georgia, serif;
 }
 
-/* Inline code (file paths, etc.) still wants a real monospace, but
-   doesn't need a whole extra webfont for a handful of words,
-   the system's own default monospace is fine here. */
+/* Inline code uses the system monospace font. */
 code {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
-/* Small eyebrow labels above section content, a typewriter log
-   habit, not a heading. Sits above the section's own <h1>/<h2>. */
+/* Small labels above section headings. */
 .oa-eyebrow {
   display: block;
   font-size: 12px;
@@ -122,28 +114,23 @@ code {
 }
 
 .oa-eyebrow::before {
-  content: '\00B7\00A0\00A0'; /* a middle dot, not an em dash */
+  content: '\00B7\00A0\00A0'; /* middle dot */
 }
 
-/* One real tactile press state, shared across every button on the
-   site instead of duplicated per button class — press anything and
-   it visibly compresses, a small but genuine "this responded to you"
-   signal. Transform, not opacity, so it composes cleanly with
-   whatever else a given button already animates. */
+/* One press effect for every button. Uses transform so it doesn't
+   clash with other button animations. */
 .oa-fullscreen-btn:active {
   transform: scale(0.94);
 }
 
-/* The honest data-source line, right under the pipeline diagram —
-   real metadata the pipeline itself wrote, never guessed. */
+/* The data source line, read from the data file. */
 .oa-data-status {
   font-size: 12px;
   opacity: 0.65;
   margin: 4px 0 20px;
 }
 
-/* Every non-threshold section shares the same rhythm — generous
-   vertical space, a readable column, nothing fighting for attention. */
+/* Shared section spacing and column width. */
 .oa-section {
   padding: 96px 24px;
 }
@@ -155,10 +142,7 @@ code {
   padding: 0 8px;
 }
 
-/* The actual brand moment. Italic Fraunces at a larger size than any
-   other heading on the site, real letter-spacing refinement, the one
-   place the font gets to be the whole point rather than supporting
-   the words next to it. */
+/* The wordmark: large italic Fraunces. */
 .oa-wordmark {
   font-size: 44px;
   letter-spacing: 0.02em;
@@ -171,16 +155,12 @@ code {
   font-style: italic;
 }
 
-/* The mythology section's own heading gets the same elegant italic
-   treatment as the wordmark, tying the two together as one identity
-   moment rather than two unrelated headings. */
+/* The mythology heading uses the same italic as the wordmark. */
 .oa-calypso-heading {
   font-style: italic;
 }
 
-/* A real historical painting, not a stock photo -- given a gentle
-   tint toward the site's own paper/ink palette so it reads as part
-   of this project's world instead of a random image pasted in. */
+/* The Calypso painting, tinted slightly toward the page colours. */
 .oa-calypso-portrait {
   display: block;
   width: 100%;
@@ -219,8 +199,7 @@ code {
   align-items: center;
 }
 
-/* The map, as an embedded, controllable window rather than the
-   whole page. Fills the viewport again only in real fullscreen. */
+/* The map window. It fills the screen only in fullscreen. */
 .oa-map-window {
   position: relative;
   width: 100%;
@@ -247,12 +226,9 @@ code {
   overflow: hidden;
 }
 
-/* Sits directly over the map, same box, but deliberately NOT
-   clipped -- controls, the panel, and the tour banner all live here
-   instead of inside #map, so nothing UI-related is ever silently cut
-   off by the SVG's own zoom/pan clip box. pointer-events: none on the
-   layer itself so it never blocks map interaction; each real control
-   re-enables pointer-events on itself. */
+/* Overlay on top of the map for controls and the float log. Not
+   clipped by the map's SVG. pointer-events: none so it doesn't block
+   the map; each control turns pointer-events back on. */
 .oa-map-ui {
   position: absolute;
   inset: 0;
@@ -299,8 +275,7 @@ code {
   text-underline-offset: 2px;
 }
 
-/* Depth slider — sits over the map, top-left, same restrained
-   palette as everything else. One control, no chrome around it. */
+/* Depth slider, top left of the map. */
 .oa-control {
   position: absolute;
   bottom: 12px;
@@ -329,8 +304,7 @@ code {
   accent-color: var(--oa-accent);
 }
 
-/* Info panel — appears only when a float is selected, echoing the
-   same hand-drawn restraint as the click ring on the map itself. */
+/* Float log, shown when a float is selected. */
 .oa-panel {
   position: absolute;
   bottom: 16px;
@@ -370,7 +344,7 @@ code {
   margin-top: 4px;
 }
 
-/* The Atlas's field-journal voice — typed in, not pasted in. */
+/* The float note, typed in. */
 .oa-field-note {
   margin-top: 10px;
   padding-top: 8px;
@@ -381,9 +355,8 @@ code {
   max-width: 220px;
 }
 
-/* Markers materialize with a small bounce on map (re)build, staggered
-   per float via animation-delay set in JS. A slight overshoot
-   (cubic-bezier) reads as "arriving," not "loading." */
+/* Markers pop in with a small bounce when the map is built, staggered
+   per float (delay set in JS). */
 .oa-marker-spawn {
   transform-box: fill-box;
   transform-origin: center;
@@ -395,8 +368,7 @@ code {
   to { transform: scale(1); }
 }
 
-/* Sections fade and rise into place once, the first time they're
-   scrolled to — see src/site/scrollReveal.js. */
+/* Sections fade in once on first scroll (site/scrollReveal.js). */
 .oa-reveal {
   opacity: 0;
   transform: translateY(16px);
@@ -408,8 +380,7 @@ code {
   transform: translateY(0);
 }
 
-/* The one line shown while coastline data loads, instead of a blank
-   flash. Removed the instant the real map is ready. */
+/* Shown while the coastlines load. */
 .oa-loading {
   position: absolute;
   inset: 0;
@@ -422,9 +393,7 @@ code {
   opacity: 0.6;
 }
 
-/* The one motion in the whole app besides zoom: floats fade in/out
-   when the depth filter changes, instead of hard-cutting. Matches
-   the same restraint as the wobbly ring — one deliberate touch. */
+/* Floats fade in and out when the depth filter changes. */
 .float-marker {
   transition: opacity 250ms ease;
 }
@@ -433,8 +402,7 @@ code {
   transition: opacity 400ms ease;
 }
 
-/* Two real videos, click to load, side by side on wide screens and
-   stacked on narrow ones. */
+/* Two click-to-load videos, side by side on wide screens. */
 .oa-video-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

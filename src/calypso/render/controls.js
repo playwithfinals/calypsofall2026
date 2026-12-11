@@ -1,8 +1,7 @@
 import { maxDepthFilter } from '../state/store.js';
 
-// One native range input, styled to match the theme rather than
-// custom-built — a slider already has full keyboard/touch/a11y
-// support, no reason to reinvent it.
+// A native range input, styled to match. It already handles keyboard,
+// touch and screen readers.
 export function createDepthControl(container, floats) {
   const depths = floats.map((f) => f.maxDepthDbar);
   const min = 0;

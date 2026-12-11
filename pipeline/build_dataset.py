@@ -1,29 +1,17 @@
 """
-Pulls real Argo float profiles and exports a small JSON the frontend
-reads.
+Takes a snapshot of real Argo floats and writes
+src/calypso/data/argo_sample.json for the site.
 
-WHAT THIS FILE DOES, IN ORDER:
-  1. Try a live regional query against the real GDAC/ERDDAP network
-     (argopy's default data source). Retry a few times on failure,
-     because Ifremer's own ERDDAP server is documented (by argopy's
-     own maintainers, see the comment on RETRY_ATTEMPTS below) to
-     sometimes fail on a large query and succeed on a retry.
-  2. If every retry fails, fall back to a small bundled reference
-     sample -- real data, just a fixed 12-float set instead of a
-     live pull. This keeps the app working even with no internet.
-  3. Write whichever result we got to src/calypso/data/argo_sample.json,
-     in the exact same shape either way, so the frontend never needs to
-     know or care which path ran.
+Tries the live servers in order (ERDDAP, the GDAC mirror on S3, the GDAC
+https server). If none answers, it uses a fixed sample of older floats,
+unless --no-fallback is given.
 
-USAGE:
-  python build_dataset.py                       try every server in order
-  python build_dataset.py --source s3           use one server only
-                                                (erddap | s3 | gdac | auto)
-  python build_dataset.py --no-fallback         if no live server answers,
-                                                exit 1 and leave the data file
-                                                untouched (used by the weekly
-                                                GitHub Action, so it never
-                                                publishes the old sample)
+Usage:
+  python build_dataset.py                 try every server in order
+  python build_dataset.py --source s3     one server only (erddap | s3 | gdac)
+  python build_dataset.py --no-fallback   if no live server answers, exit 1 and
+                                          leave the data file alone (the weekly
+                                          GitHub Action uses this)
 """
 import argparse
 import csv
@@ -42,26 +30,17 @@ import argopy
 from fingerprint import fingerprint
 
 # ---------------------------------------------------------------------------
-# CONFIG -- the knobs you're most likely to want to turn.
+# CONFIG
 # ---------------------------------------------------------------------------
 
 OUT_PATH = Path(__file__).parent.parent / "src" / "calypso" / "data" / "argo_sample.json"
 
-# Caps how many floats end up on the map. Raise this if you want more
-# markers -- the frontend has no hardcoded limit, this is the only cap.
-# Deliberately modest: quality over quantity, real floats spread wide
-# rather than a big pile of markers for their own sake.
+# Most floats on the map. The site has no limit of its own.
 MAX_FLOATS = 18
 
-# Several REAL, small regions spread across distinct ocean basins,
-# instead of one region. A single region (even a real one) puts every
-# float in one visual clump on the map -- a legitimate complaint once
-# you actually look at it. Querying many small basins and combining
-# the results gives genuinely broad, global coverage while keeping
-# each individual request light (see the api_timeout/large-query
-# comment below for why "light" matters). Each region caps how many
-# floats it contributes, so quality/spread wins over any one basin
-# dominating the count.
+# Small regions in different ocean basins, so the floats spread across the
+# map and each query stays light. Each region gives at most
+# FLOATS_PER_REGION floats.
 REGIONS = [
     ("North Atlantic", [-60, -10], [30, 60]),
     ("North Pacific", [-170, -120], [20, 45]),
@@ -75,12 +54,8 @@ FLOATS_PER_REGION = 3  # keeps each query small and keeps any one basin from dom
 PRES_RANGE = [0, 2000]
 RECENT_DAYS = 30  # short window, same reasoning as the region size: less data per request
 
-# How many times to retry a single FAILED region before moving on to
-# the next one. Backed by a real, maintainer-documented argopy issue
-# (euroargodev/argopy #16 on GitHub): a regional ERDDAP query can
-# transiently fail and succeed on a plain retry. Kept small here
-# since it's per-region now, not per-run -- 6 regions x 2 retries is
-# already a meaningful number of real network attempts.
+# Retries per region. ERDDAP regional queries sometimes fail and work on
+# a retry (argopy issue euroargodev/argopy#16).
 RETRY_ATTEMPTS = 2
 RETRY_BACKOFF_SECONDS = [5]  # wait time before the retry
 
@@ -95,24 +70,17 @@ FALLBACK_FLOAT_IDS = [
 # ---------------------------------------------------------------------------
 
 def _recent_date_range(days=RECENT_DAYS):
-    """Returns (start, end) ISO date strings for the last `days` days,
-    computed from today's real date every time this runs -- never a
-    hardcoded date that goes stale."""
+    """(start, end) ISO dates for the last `days` days, from today."""
     end = date.today()
     start = end - timedelta(days=days)
     return start.isoformat(), end.isoformat()
 
 
-MAX_TRAJECTORY_POINTS = 15  # ~150 days of real drift at the 10-day cycle -- a real story arc, not the float's entire multi-year life, keeping the payload light
+MAX_TRAJECTORY_POINTS = 15  # about 150 days of drift
 
 
 def _extract_trajectory(full_ds, wmo):
-    """One (lat, lon, time) point per real cycle for this float, oldest
-    first -- this is what actually lets the frontend draw where the
-    float has really BEEN, not just where it is right now. This is
-    real data we were already fetching (argopy's .float(wmo) returns
-    a float's entire cycle history by default) and simply discarding
-    down to one point before this existed. Capped at the most recent
+    """One (lat, lon, time) point per cycle, oldest first, for the last
     MAX_TRAJECTORY_POINTS cycles."""
     cycles = sorted(np.unique(full_ds["CYCLE_NUMBER"].values))[-MAX_TRAJECTORY_POINTS:]
     points = []
@@ -137,12 +105,9 @@ TRACK_DAYS = 160  # ~16 cycles at the 10-day rhythm, so MAX_TRAJECTORY_POINTS ca
 
 
 def _fetch_track(wmo):
-    """The live regional query only covers the last RECENT_DAYS, which is
-    just 1-4 surface fixes per float. Section 5.3.2 of the report keeps a
-    float's last fifteen cycles, so this asks the same ERDDAP server for
-    this one float's recent positions only (no profiles, a few KB), one
-    row per cycle, oldest first. Returns [] on any failure so the caller
-    keeps the shorter track instead of losing the float."""
+    """The regional query only covers RECENT_DAYS (1-4 positions), so this
+    asks ERDDAP for this float's positions over its last fifteen cycles
+    (report section 5.3.2). Oldest first. Returns [] on failure."""
     start = (date.today() - timedelta(days=TRACK_DAYS)).isoformat()
     query = (
         "cycle_number,time,latitude,longitude"
@@ -165,13 +130,10 @@ def _fetch_track(wmo):
 
 
 def _extract_profile(full_ds, prof, wmo):
-    """Turns one float's xarray profile data into the plain dict the
-    frontend expects. `prof` is this float's LATEST cycle only (used
-    for the depth/temperature/salinity profile charts); `full_ds` is
-    ALL of this float's cycles (used for the trajectory). Returns None
-    if the latest profile has no usable (non-NaN) readings -- some
-    floats have partial or bad data, and we'd rather skip them cleanly
-    than ship broken numbers to the map."""
+    """Turns one float's xarray data into the dict the site reads.
+    `prof` is the latest cycle (for the charts); `full_ds` has every cycle
+    (for the track). Returns None if the latest profile has no usable
+    readings."""
     pres = np.asarray(prof["PRES"].values, dtype=float)
     temp = np.asarray(prof["TEMP"].values, dtype=float)
     psal = np.asarray(prof["PSAL"].values, dtype=float)
@@ -195,11 +157,8 @@ def _extract_profile(full_ds, prof, wmo):
 # ---------------------------------------------------------------------------
 
 def _fetch_region_once(region_name, lon_range, lat_range):
-    """One single attempt at a live regional query for ONE basin.
-    Raises on any failure -- the retry loop in _fetch_region() decides
-    whether to try again or give up on this region. Returns up to
-    FLOATS_PER_REGION real profiles from real, currently-active floats
-    in this specific patch of ocean."""
+    """One query for one region. Raises on failure. Returns up to
+    FLOATS_PER_REGION recent profiles."""
     start, end = _recent_date_range()
     print(f"    querying {region_name} {lon_range + lat_range}, {start} to {end}")
 
@@ -231,15 +190,12 @@ def _fetch_region_once(region_name, lon_range, lat_range):
 
 
 def _fetch_region(region_name, lon_range, lat_range):
-    """Retries ONE region up to RETRY_ATTEMPTS times, then gives up on
-    just that region (returning an empty list) rather than aborting
-    the whole live-fetch pass -- one bad basin shouldn't sink the
-    other five that might work fine."""
+    """Retries one region up to RETRY_ATTEMPTS times, then skips it."""
     for attempt in range(1, RETRY_ATTEMPTS + 1):
         try:
             return _fetch_region_once(region_name, lon_range, lat_range)
         except Exception as e:
-            print(f"    {region_name} attempt {attempt} failed \u2014 {type(e).__name__}: {e}")
+            print(f"    {region_name} attempt {attempt} failed: {type(e).__name__}: {e}")
             if attempt < RETRY_ATTEMPTS:
                 time.sleep(RETRY_BACKOFF_SECONDS[attempt - 1])
     print(f"    giving up on {region_name} after {RETRY_ATTEMPTS} attempts")
@@ -247,11 +203,8 @@ def _fetch_region(region_name, lon_range, lat_range):
 
 
 def fetch_live():
-    """Queries every region in REGIONS, combining whatever real floats
-    come back into one broad, globally-spread dataset instead of one
-    clustered patch. A region that fails entirely just contributes
-    nothing -- the run only fully fails (raising, to trigger the next
-    tier) if EVERY region came back empty."""
+    """Queries every region and combines the floats. Raises only if every
+    region came back empty."""
     all_floats = []
     for region_name, lon_range, lat_range in REGIONS:
         print(f"  live ERDDAP: {region_name}")
@@ -261,36 +214,21 @@ def fetch_live():
             break
 
     if not all_floats:
-        raise RuntimeError("every region failed \u2014 zero usable floats from live ERDDAP")
+        raise RuntimeError("every region failed: zero usable floats from live ERDDAP")
 
     return all_floats[:MAX_FLOATS]
 
 
-# A small set of real, currently-active WMO numbers to try via the
-# direct GDAC file server if the ERDDAP query approach above fails
-# entirely. This is a genuinely different server AND protocol (plain
-# file download vs. a query API) -- query APIs are typically the more
-# heavily bot-protected of the two, so this is worth trying as a
-# real second live attempt, not just a duplicate of the first one.
-#
-# One float per basin, all confirmed reporting on 2026-11-18. The
-# previous list (2901623, 4901079, ...) had stopped reporting in
-# 2015-2019, so these tiers would have labeled decade-old data "live".
-# Floats die after 4-5 years: refresh this list from a successful
-# ERDDAP run now and then.
+# Floats to fetch from the GDAC servers when ERDDAP fails: one per basin,
+# all reporting on 2026-11-18. Floats stop after 4-5 years, so refresh
+# this list from a good ERDDAP run now and then.
 GDAC_DIRECT_WMOS = [1902111, 1902649, 1901929, 1902468, 1901762, 1902808]
 
 
 def fetch_live_gdac_direct():
-    """Third live attempt: the plain GDAC https file server, instead
-    of the ERDDAP query API. Different endpoint, different protocol --
-    genuinely not just a retry of the same request. Raises on failure,
-    same contract as fetch_live().
-
-    Sets the GLOBAL 'gdac' option (not just a per-call 'ftp' keyword --
-    see the long comment on fetch_live_gdac_s3() above for why that
-    distinction actually matters here)."""
-    print("  trying the direct GDAC file server (different endpoint than ERDDAP)")
+    """Live server: the GDAC https file server (plain file downloads
+    instead of ERDDAP queries). Raises on failure."""
+    print("  trying the GDAC https file server")
     server = "https://data-argo.ifremer.fr"
     argopy.set_options(src="gdac", gdac=server, api_timeout=120)
 
@@ -311,28 +249,12 @@ def fetch_live_gdac_direct():
 
 
 def fetch_live_gdac_s3():
-    """Second live attempt: the official public Argo GDAC mirror on AWS
-    S3 (s3://argo-gdac-sandbox/pub), documented on the official Argo
-    data access page (argodatamgt.org/DataAccess.html) and readable
-    with no credentials (--no-sign-request). This is genuinely
-    different infrastructure from the previous two attempts -- Amazon,
-    not Ifremer -- which matters if the earlier failures are an
-    IP-range block on Ifremer's own servers specifically: a public S3
-    bucket doesn't carry the same kind of institutional anti-scraping
-    WAF a research server's own web/ftp endpoints might. Raises on
-    failure, same contract as the other fetch_live_* functions.
+    """Live server: the public Argo GDAC mirror on S3
+    (s3://argo-gdac-sandbox/pub, no login needed). Raises on failure.
 
-    IMPORTANT (found by actually testing this): the 'ftp' keyword on
-    DataFetcher() is silently IGNORED in this installed argopy version
-    -- only the GLOBAL 'gdac' option (set via argopy.set_options)
-    actually controls which server gets used. Passing ftp=server to
-    the constructor alone looks like it should work and raises no
-    error, but the request still goes to argopy's built-in default
-    server regardless. This cost real debugging time to catch, since
-    it fails silently rather than with a clear error -- always set
-    the global 'gdac' option explicitly, the way fetch_fallback()
-    already does below."""
-    print("  trying the public GDAC mirror on AWS S3 (different infrastructure entirely)")
+    Note: argopy ignores the 'ftp' argument to DataFetcher(); only the
+    global 'gdac' option picks the server, so set that."""
+    print("  trying the GDAC mirror on S3")
     server = "s3://argo-gdac-sandbox/pub"
     argopy.set_options(src="gdac", gdac=server, api_timeout=120)
 
@@ -357,13 +279,9 @@ def fetch_live_gdac_s3():
 # ---------------------------------------------------------------------------
 
 def fetch_fallback():
-    """The reliable fallback path: argopy's own GitHub-mirrored reference
-    floats. Real data, small fixed sample of 12 -- used whenever every
-    live attempt above has failed. GitHub is reachable from almost any
-    environment (including ones that block GDAC/ERDDAP directly), so
-    this path is intentionally much more reliable than the live one,
-    at the cost of being a fixed, non-current sample."""
-    print("  falling back to the bundled reference sample (real data, 12 floats)")
+    """Last resort: argopy's fixed sample of older floats, hosted on GitHub.
+    Real data, but not current."""
+    print("  using the fallback sample of older floats")
     mirror, _ = argopy.tutorial.open_dataset("global_index_prof")
     argopy.set_options(src="gdac", gdac=mirror)
 
@@ -387,11 +305,8 @@ GDAC_META_INDEX = "https://data-argo.ifremer.fr/ar_index_global_meta.txt.gz"
 
 
 def _attach_dac(floats):
-    """Adds each float's Data Assembly Centre (the national centre that
-    processes its data, e.g. 'aoml' for NOAA in the USA) from the GDAC's
-    own public metadata index, one small download (~170 KB). The site
-    uses it to say exactly where a robot's data comes from and to link
-    to its file folder on the GDAC. Leaves floats unchanged on failure."""
+    """Adds each float's Data Assembly Centre (e.g. 'aoml' for NOAA) from
+    the GDAC metadata index (~170 KB). Leaves floats unchanged on failure."""
     import gzip
     try:
         with urllib.request.urlopen(GDAC_META_INDEX, timeout=60) as r:
@@ -416,9 +331,8 @@ def _attach_dac(floats):
 # ENTRY POINT
 # ---------------------------------------------------------------------------
 
-# The live servers, in the order "auto" tries them. Each label is what
-# ends up in the data file's "source" field (the site's Sources box
-# reads it).
+# Live servers, in the order "auto" tries them. The label is stored as
+# the data file's "source" and shown on the site.
 LIVE_SERVERS = {
     "erddap": ("live ERDDAP", fetch_live),
     "s3": ("live GDAC (S3)", fetch_live_gdac_s3),
@@ -442,7 +356,7 @@ def main(argv=None):
             floats, source = fetch(), label
             break
         except Exception as e:
-            print(f"  {label} failed \u2014 {type(e).__name__}: {e}")
+            print(f"  {label} failed: {type(e).__name__}: {e}")
 
     if floats is None:
         if args.no_fallback:
@@ -457,8 +371,7 @@ def main(argv=None):
     OUT_PATH.write_text(json.dumps({
         "source": source,
         "generated_at": date.today().isoformat(),
-        # SHA-256 of the floats list, so the bundled file can be checked
-        # later with: python fingerprint.py
+        # SHA-256 of the floats; check it with: python fingerprint.py
         "sha256": fingerprint(floats),
         "floats": floats,
     }, indent=2))

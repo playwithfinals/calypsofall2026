@@ -1,8 +1,5 @@
-// Wires up the whole calypso experience on the already-rendered page
-// markup (see src/routes/index.tsx). Ported from the original
-// src/main.js; the only difference is that everything runs inside
-// bootCalypso() and a cleanup function is returned, so the page can
-// unmount cleanly instead of leaking listeners and timers.
+// Starts everything on the page (markup is in src/routes/index.tsx).
+// Returns a cleanup function that removes listeners and timers.
 import { createMap } from './render/map.js';
 import { createDepthControl } from './render/controls.js';
 import { createInfoPanel } from './render/panel.js';
@@ -31,13 +28,11 @@ export function bootCalypso() {
   wireScrollReveal();
   disposers.push(wireListen());
 
-  // Two real videos from the Argo Program itself, click to load so
-  // nothing from YouTube loads until the visitor actually wants it.
+  // Two Argo Program videos. Nothing loads from YouTube until clicked.
   mountInto('oa-video-mount', createLiteYoutube('WGbanFvBX38', 'Argo Floats: How Do We Measure the Ocean?'));
   mountInto('oa-video-mount', createLiteYoutube('IIUk2_u6icY', 'Purkey Float'));
 
-  // An honest, one-line status of where THIS session's data actually
-  // came from — real metadata the pipeline writes itself, never guessed.
+  // Status line: where this data came from, read from the data file.
   {
     const meta = getDatasetMeta();
     const statusEl = document.getElementById('oa-data-status');
@@ -57,10 +52,8 @@ export function bootCalypso() {
   let currentDispose = null;
   let destroyed = false;
 
-  // (Re)builds the map to match the container's current size. Needed
-  // on first load, and again whenever the container's actual pixel
-  // size changes (fullscreen, window resize), since the SVG's viewBox
-  // is computed once from the container's width at build time.
+  // Builds the map for the container's current size. Runs on load and
+  // whenever the size changes (fullscreen, resize).
   function mountMap() {
     currentDispose?.();
     currentDispose = null;
@@ -80,12 +73,10 @@ export function bootCalypso() {
 
   mountMap();
   renderStats(document.getElementById('oa-stats'), floats);
-  // Controls and the panel are UI chrome, not map content —
-  // they live in the separate, non-clipped overlay layer.
+  // Controls and the float log go in the overlay layer, not the map.
   createDepthControl(uiLayer, floats);
-  // The float log lives under the map on the page, and slides into
-  // the map itself only in fullscreen, so it never covers floats in
-  // the normal view.
+  // The float log sits under the map, and moves into the map only in
+  // fullscreen.
   const inspector = document.getElementById('oa-inspector') || uiLayer;
   disposers.push(createInfoPanel(inspector, floats));
   const placePanel = () => {
@@ -99,15 +90,14 @@ export function bootCalypso() {
   disposers.push(wireSources(floats, document.getElementById('oa-inspector')));
   disposers.push(wireProvenance(floats));
 
-  // The ten-day cycle, animated. A general illustration, not any one float.
+  // The ten-day cycle animation (a general picture, not one float).
   disposers.push(wireCycleAnim(document.getElementById('oa-cycle-anim')));
   const offPanelFs = onFullscreenChange(placePanel);
   disposers.push(offPanelFs);
   disposers.push(wireSessionObserver(floats));
 
 
-  // Debounced — resize/fullscreen-change fire many times in quick
-  // succession, and remounting rebuilds ~270 SVG elements.
+  // Debounced: resize events fire many times and a rebuild is ~270 elements.
   let remountTimer = null;
   function scheduleRemount() {
     clearTimeout(remountTimer);
@@ -130,8 +120,7 @@ export function bootCalypso() {
   };
 }
 
-// A row of real numbers pulled straight from the loaded floats. Every
-// figure is computed here from the dataset, nothing is typed in.
+// The row of numbers above the map, all computed from the data.
 function renderStats(el, floats) {
   if (!el || !floats.length) return;
   const deepest = Math.max(...floats.map((f) => f.maxDepthDbar));

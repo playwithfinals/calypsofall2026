@@ -1,20 +1,13 @@
 import { getFleetStatus } from '../notes/fleetHealth.js';
 
-// Floats with a bit of life. Two small things, both on the map:
-//
-// 1. Every float bobs on the water, each out of step with its
-//    neighbours. How lively it bobs is real: a float that reported in
-//    the last 15 days bobs briskly, an overdue one slows down, and one
-//    that has gone quiet barely stirs, as if it were asleep. (Same
-//    thresholds as the float log, see notes/fleetHealth.js.) For the
-//    historical reference sample "how recently" means nothing, so
-//    there every float bobs the same.
-// 2. Picking a float: it perks up on hover, squashes on press, then
-//    dips under and pops back up with two ripples (anticipation,
-//    squash and stretch, follow through). The motion itself is CSS,
-//    see "floats with life" at the end of calypso.css.
-//
-// Nothing here touches the DOM at import time.
+// Float motion on the map:
+// 1. Every float bobs, out of step with its neighbours. Floats that
+//    reported recently bob faster; overdue or quiet ones slow down
+//    (thresholds from notes/fleetHealth.js). In the old fallback sample
+//    they all bob the same.
+// 2. A picked float dips under and pops back up with two ripples. The
+//    motion is CSS, at the end of calypso.css.
+// No DOM access at import time.
 
 const NS = 'http://www.w3.org/2000/svg';
 

@@ -1,12 +1,5 @@
-// A real, click to load YouTube embed. Loading a full YouTube iframe
-// on page load pulls in third party tracking scripts and cookies
-// before anyone has actually asked to watch anything. This shows a
-// real thumbnail (YouTube's own public thumbnail endpoint, no API
-// key needed) with a play button, and only builds the real iframe
-// once the visitor actually clicks. Same pattern real, respected
-// sites use (often called a lite embed), hand rolled here rather
-// than pulled in as a dependency since the whole thing is a few
-// lines of real DOM work.
+// Click-to-load YouTube video. Shows YouTube's thumbnail with a play
+// button and only adds the iframe (and YouTube's cookies) on click.
 export function createLiteYoutube(videoId, title) {
   const wrap = document.createElement('div');
   wrap.className = 'oa-lite-yt';

@@ -4,10 +4,8 @@ import { validateFieldNoteInput } from "./fieldNoteValidation";
 import { generateLiveFieldNote } from "./fieldNote.server";
 import { allowRequest, clientKey } from "./ask/rateLimit.server";
 
-// Live field note for one float, written by Lovable AI. Without the
-// LOVABLE_API_KEY secret (a local copy) it returns
-// { note: null, reason: "not_configured" } and the browser falls back to
-// the local rule-based note.
+// AI note for one float (Lovable AI). Without LOVABLE_API_KEY (a local
+// copy) it returns reason "not_configured" and the browser uses the rules.
 export const requestFieldNote = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => {
     const valid = validateFieldNoteInput(data);
@@ -16,7 +14,7 @@ export const requestFieldNote = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     // 30 notes a minute per visitor, 300 for the whole site. Over the
-    // limit the browser simply falls back to the local rule-based note.
+    // limit the browser uses the rules.
     if (!allowRequest(`note:${clientKey(getRequest())}`, 30, 60_000) || !allowRequest("note:all", 300, 60_000)) {
       return { note: null, reason: "rate_limited" as const };
     }

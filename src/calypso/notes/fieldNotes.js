@@ -1,9 +1,5 @@
-// The Atlas's voice -- one voice, everywhere, built from real
-// threshold logic on the float's actual data, not a live model call.
-// Transparent on purpose: readable by a curious high-schooler,
-// thresholds and all, not a black box. A real LLM call is a natural
-// later swap (see fieldNoteSource.js) -- this module is the seam for
-// that, same signature either way.
+// Writes a float's note from simple rules on its own numbers. Used when
+// AI notes aren't available.
 
 const TEMP_BANDS = [
   { max: 5, word: 'properly cold, near-freezing' },
@@ -24,10 +20,8 @@ function bandFor(bands, value) {
   return bands.find((b) => value <= b.max).word;
 }
 
-// The profile's own timestamp is when the float last surfaced, not when
-// it started drifting (that date isn't in the data), so that's all the
-// note claims. Read in UTC so the date never shifts with the visitor's
-// time zone.
+// The timestamp is the float's last surfacing, so that's all the note
+// claims. Read in UTC so the date doesn't shift with time zone.
 function surfacedOn(time) {
   const d = new Date(String(time).slice(0, 10) + 'T00:00:00Z');
   if (Number.isNaN(d.getTime())) return String(time).slice(0, 10);

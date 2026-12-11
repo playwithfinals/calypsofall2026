@@ -1,25 +1,15 @@
-// The map itself stays restrained, paper, ink, water, that
-// restraint is what makes the coastlines read cleanly. Color now
-// gets spent deliberately in two places: a real gradient for what
-// the data actually means (temperature), and one accent for the UI
-// chrome layer (panel, slider, field note) so that layer reads as
-// "the app's voice" distinct from "the map itself."
+// Colours. The map stays plain (paper, ink, water); colour is used for
+// temperature and for one accent on the controls.
 export const theme = {
-  paper: '#FAF7F0',  // page background, warm soft cream, not stark white
-  ink: '#123C3A',    // structure, coastlines, text, labels, a real deep ocean teal
-  water: '#A8D0D6',  // shelf water fill, brighter and friendlier than a flat grey blue
+  paper: '#FAF7F0',  // page background, cream
+  ink: '#123C3A',    // coastlines, text and labels, deep teal
+  water: '#A8D0D6',  // shelf water
 
-  // Temperature gradient endpoints, cold water reads blue, warm
-  // water reads coral. Real encoding, not decoration: this is the
-  // one place color carries information a high schooler can read
-  // at a glance without opening the panel.
+  // Temperature: cold is blue, warm is coral.
   cold: '#2E6F95',
   warm: '#E2764F',
 
-  // Accent, used on UI chrome (panel border and divider, slider
-  // thumb, links) and now also on real content moments across the
-  // site. Keeps "map = restrained" and "app UI = has real
-  // personality" as two legible zones.
+  // Accent for the float log, slider, links and headings.
   accent: '#E08E45',
 };
 
@@ -35,8 +25,7 @@ function lerpColor(hexA, hexB, t) {
   return `rgb(${r}, ${g}, ${bl})`;
 }
 
-// Shared temperature scale for float markers, same 5 to 30 degree
-// range as before, a real gradient instead of a hard split.
+// Marker colour for a temperature, from 5 to 30 degrees.
 export function tempColor(tempC) {
   const t = Math.max(0, Math.min(1, (tempC - 5) / 25));
   return lerpColor(theme.cold, theme.warm, t);
