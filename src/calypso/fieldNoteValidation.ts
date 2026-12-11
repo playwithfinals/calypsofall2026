@@ -1,5 +1,4 @@
-// Request validation for the live field-note endpoint, ported from the
-// original Lambda handler. Real range checks, not just type checks:
+// Request validation for the live field-note endpoint. Real range checks, not just type checks:
 // this endpoint is public, and `time` is interpolated into the model
 // prompt, so junk or oversized input is rejected before any API call.
 

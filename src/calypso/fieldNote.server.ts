@@ -1,10 +1,11 @@
 import type { FieldNoteInput } from "./fieldNoteValidation";
+import { LOVABLE_AI_GATEWAY, LOVABLE_AI_MODEL } from "./lovableAi.server";
 
-// Server-only: asks Claude for one field-journal paragraph from a
-// float's real numbers. Ported from the original AWS Lambda. The API
-// key is read on the server only and never reaches the browser.
+// Server-only: asks Lovable AI for one field-journal paragraph from a
+// float's real numbers. The key is read on the server only and never
+// reaches the browser.
 
-export const FIELD_NOTE_MODEL = "claude-haiku-4-5-20251001";
+export const FIELD_NOTE_MODEL = LOVABLE_AI_MODEL;
 
 export const FIELD_NOTE_SYSTEM_PROMPT =
   "You write short field-journal entries for an interactive ocean data " +
@@ -13,6 +14,8 @@ export const FIELD_NOTE_SYSTEM_PROMPT =
   "never robotic or corporate, never more than 3 sentences. Never use " +
   "em dashes; use commas or periods instead. Always work in the exact " +
   "numbers given to you. Never invent data you were not given.";
+
+const MAX_NOTE_CHARS = 600;
 
 export type FieldNoteResult =
   | { note: string; reason: null }
@@ -26,40 +29,43 @@ export async function generateLiveFieldNote(
   if (!apiKey) return { note: null, reason: "not_configured" };
 
   const userPrompt =
-    `Float ${input.wmo}. Surface temperature: ${input.surfaceTempC}\u00b0C. ` +
+    `Float ${input.wmo}. Surface temperature: ${input.surfaceTempC}°C. ` +
     `Max recorded depth: ${input.maxDepthDbar} dbar. Last recorded: ${input.time}.`;
 
   let res: Response;
   try {
-    res = await fetchImpl("https://api.anthropic.com/v1/messages", {
+    res = await fetchImpl(`${LOVABLE_AI_GATEWAY}/chat/completions`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
+        authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model: FIELD_NOTE_MODEL,
-        max_tokens: 200,
-        system: FIELD_NOTE_SYSTEM_PROMPT,
-        messages: [{ role: "user", content: userPrompt }],
+        messages: [
+          { role: "system", content: FIELD_NOTE_SYSTEM_PROMPT },
+          { role: "user", content: userPrompt },
+        ],
       }),
     });
   } catch (e) {
     // Logged server-side only; never echoed to the public client.
-    console.error("Could not reach Anthropic API:", e);
+    console.error("Could not reach Lovable AI:", e);
     return { note: null, reason: "unreachable" };
   }
 
   if (!res.ok) {
-    console.error("Anthropic API returned an error:", res.status, await res.text().catch(() => ""));
+    console.error("Lovable AI returned an error:", res.status, await res.text().catch(() => ""));
     return { note: null, reason: "upstream_error" };
   }
 
   const data = (await res.json().catch(() => null)) as {
-    content?: Array<{ type: string; text?: string }>;
+    choices?: Array<{ message?: { content?: string | null } }>;
   } | null;
-  const note = data?.content?.find((b) => b.type === "text")?.text?.trim();
+  const note = data?.choices?.[0]?.message?.content
+    ?.trim()
+    .replace(/\s*—\s*/g, ", ")
+    .slice(0, MAX_NOTE_CHARS);
   if (!note) return { note: null, reason: "empty" };
   return { note, reason: null };
 }

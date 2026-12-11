@@ -1,7 +1,7 @@
 import { generateFieldNote } from './fieldNotes.js';
 
-// Live notes come from the app's own server function (ported from the
-// original Lambda). When no AI key is configured it says so, and every
+// Live notes come from the app's own server function (Lovable AI).
+// When no AI key is configured it says so, and every
 // note comes from the local generator -- fully functional with zero setup.
 import { requestFieldNote } from '../fieldNote.functions';
 

@@ -5,7 +5,7 @@ import { generateLiveFieldNote } from "../fieldNote.server";
 
 const good = { wmo: 123, surfaceTempC: 20.5, maxDepthDbar: 500, time: "2020-01-01" };
 
-describe("field note request validation (ported from the Lambda)", () => {
+describe("field note request validation", () => {
   it("accepts a well-formed float", () => {
     expect(validateFieldNoteInput(good)).toEqual(good);
   });
@@ -39,15 +39,24 @@ describe("live field note generation", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("sends the key in the x-api-key header and the real numbers in the prompt", async () => {
-    const fetchMock = vi.fn(async (_url: string, _opts: RequestInit) =>
-      new Response(JSON.stringify({ content: [{ type: "text", text: "Float 123 has been drifting since 2020." }] })),
+  it("sends the key to Lovable's AI gateway and the real numbers in the prompt", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _opts: RequestInit) =>
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: "Float 123 has been drifting since 2020." } }],
+          }),
+        ),
     );
-    const res = await generateLiveFieldNote(good, "fake-test-key", fetchMock as unknown as typeof fetch);
+    const res = await generateLiveFieldNote(
+      good,
+      "fake-test-key",
+      fetchMock as unknown as typeof fetch,
+    );
     const [url, opts] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://api.anthropic.com/v1/messages");
-    expect((opts.headers as Record<string, string>)["x-api-key"]).toBe("fake-test-key");
-    const prompt = JSON.parse(String(opts.body)).messages[0].content as string;
+    expect(url).toBe("https://ai.gateway.lovable.dev/v1/chat/completions");
+    expect((opts.headers as Record<string, string>)["authorization"]).toBe("Bearer fake-test-key");
+    const prompt = JSON.parse(String(opts.body)).messages[1].content as string;
     expect(prompt).toContain("20.5");
     expect(prompt).toContain("500");
     expect(res).toEqual({ note: "Float 123 has been drifting since 2020.", reason: null });

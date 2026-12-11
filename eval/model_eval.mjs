@@ -14,9 +14,7 @@
 //              precise-looking values the float never measured
 //
 // Providers (pick with --provider, key from the environment):
-//   lovable   LOVABLE_API_KEY    model openai/gpt-6-astra (what the site uses)
-//   anthropic ANTHROPIC_API_KEY  model claude-haiku-4-5-20251001
-//   openai    OPENAI_API_KEY     any OpenAI-compatible endpoint (EVAL_BASE_URL)
+//   lovable   LOVABLE_API_KEY    Lovable AI, the same model the site uses
 //   dry       no key: answers with a perfect reader, to test the pipeline
 // Override the model with --model NAME.
 //
@@ -26,7 +24,7 @@
 // Usage:
 //   node eval/model_eval.mjs --provider dry
 //   node eval/model_eval.mjs --provider lovable
-//   node eval/model_eval.mjs --provider anthropic --limit 2   (2 floats, a cheap test)
+//   node eval/model_eval.mjs --provider lovable --limit 2   (2 floats, a cheap test)
 //   options: --conditions none,old,new  --concurrency 4  --limit N  --model NAME
 
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -39,13 +37,13 @@ const arg = (name, def) => {
   return i > -1 ? process.argv[i + 1] : def;
 };
 const provider = arg('provider', 'dry');
-const DEFAULT_MODELS = { lovable: 'openai/gpt-6-astra', anthropic: 'claude-haiku-4-5-20251001', openai: 'gpt-4o-mini', dry: 'perfect-reader' };
+const DEFAULT_MODELS = { lovable: 'openai/gpt-6-astra', dry: 'perfect-reader' };
 const model = arg('model', DEFAULT_MODELS[provider]);
 const conditions = arg('conditions', 'none,old,new').split(',');
 const concurrency = Number(arg('concurrency', '4'));
 const limit = Number(arg('limit', String(floats.length)));
 if (!DEFAULT_MODELS[provider]) throw new Error(`Unknown provider "${provider}"`);
-const KEY_NAME = { lovable: 'LOVABLE_API_KEY', anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY' }[provider];
+const KEY_NAME = { lovable: 'LOVABLE_API_KEY' }[provider];
 if (KEY_NAME && !process.env[KEY_NAME]) {
   console.error(`Set ${KEY_NAME} first (or try --provider dry to test without a key).`);
   process.exit(1);
@@ -73,22 +71,9 @@ function messages(f, version, question) {
 // ---- calling the model -----------------------------------------------------
 async function callModel(msgs) {
   if (provider === 'dry') return perfectReader(msgs);
-  if (provider === 'anthropic') {
-    const key = process.env.ANTHROPIC_API_KEY;
-    if (!key) throw new Error('Set ANTHROPIC_API_KEY');
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 300, temperature: 0, system: INSTRUCTIONS, messages: msgs }),
-    });
-    if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const j = await r.json();
-    return j.content.map((c) => c.text || '').join('');
-  }
-  const key = provider === 'lovable' ? process.env.LOVABLE_API_KEY : process.env.OPENAI_API_KEY;
-  if (!key) throw new Error(`Set ${provider === 'lovable' ? 'LOVABLE_API_KEY' : 'OPENAI_API_KEY'}`);
-  const base = provider === 'lovable' ? 'https://ai.gateway.lovable.dev/v1' : (process.env.EVAL_BASE_URL || 'https://api.openai.com/v1');
-  const r = await fetch(`${base}/chat/completions`, {
+  const key = process.env.LOVABLE_API_KEY;
+  if (!key) throw new Error('Set LOVABLE_API_KEY');
+  const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({ model, temperature: 0, max_tokens: 300, messages: [{ role: 'system', content: INSTRUCTIONS }, ...msgs] }),

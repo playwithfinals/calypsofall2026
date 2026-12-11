@@ -4,9 +4,10 @@ import { validateFieldNoteInput } from "./fieldNoteValidation";
 import { generateLiveFieldNote } from "./fieldNote.server";
 import { allowRequest, clientKey } from "./ask/rateLimit.server";
 
-// Live field note for one float. Without an ANTHROPIC_API_KEY secret it
-// returns { note: null, reason: "not_configured" } and the browser falls
-// back to the local rule-based note, exactly like the original app.
+// Live field note for one float, written by Lovable AI. Without the
+// LOVABLE_API_KEY secret (a local copy) it returns
+// { note: null, reason: "not_configured" } and the browser falls back to
+// the local rule-based note.
 export const requestFieldNote = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => {
     const valid = validateFieldNoteInput(data);
@@ -19,5 +20,5 @@ export const requestFieldNote = createServerFn({ method: "POST" })
     if (!allowRequest(`note:${clientKey(getRequest())}`, 30, 60_000) || !allowRequest("note:all", 300, 60_000)) {
       return { note: null, reason: "rate_limited" as const };
     }
-    return generateLiveFieldNote(data, process.env["ANTHROPIC_API_KEY"]);
+    return generateLiveFieldNote(data, process.env["LOVABLE_API_KEY"]);
   });
