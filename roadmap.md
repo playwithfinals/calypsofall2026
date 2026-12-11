@@ -45,5 +45,7 @@
 - [x] Live status line under the map (Argo server connected or not, snapshot date)
 - [x] Visit tag + optional name saved with each question (needs two columns added in Lovable)
 - [x] Trimmed: no mic button, no AI float notes (rules only), no scroll fade-in, removed an unused session remark
+- [x] Real figures: Figs. 2-4 drawn in Python (matplotlib + TEOS-10) from the data, redrawn weekly
+- [x] Accuracy: live answers use QC-checked adjusted values; float chart axis says pressure (dbar); Fig. 1 curves are a real float's profile
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)

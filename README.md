@@ -84,6 +84,7 @@ pip install -r requirements.txt
 python build_dataset.py            # rewrites src/calypso/data/argo_sample.json
                                    # --source erddap|s3|gdac picks one server
 python fingerprint.py              # checks the data still matches its check code
+python make_figures.py             # redraws Figs. 2-4 in public/figures/
 ```
 
 The script tries Ifremer's ERDDAP server first, then two other Argo servers, and as a last
@@ -103,7 +104,8 @@ machines, so run it from a home or university network.
 | `src/calypso/notes/` | Field-note rules and float status (on schedule, overdue, gone quiet) |
 | `src/calypso/ask/` | "Ask this float": the server builds the prompt only from the bundled data |
 | `src/calypso/data/` | The float data snapshot and how the page reads it |
-| `pipeline/` | The Python script that makes a new data snapshot (run weekly by GitHub Actions) |
+| `pipeline/` | Python: the data snapshot script and the figure script (both run weekly by GitHub Actions) |
+| `public/figures/` | Figs. 2-4, drawn by `pipeline/make_figures.py` (matplotlib + GSW/TEOS-10) |
 | `src/calypso/__tests__/` | Tests, including security checks on the AI endpoint |
 
 **Model used** (for reproducibility): "Ask this float" uses `openai/gpt-6-astra` through

@@ -61,7 +61,7 @@ export function createInfoPanel(container, floats) {
       <div class="oa-panel-row">Deepest reading: <button type="button" class="oa-how" data-how="depth" aria-haspopup="dialog" aria-expanded="false">${depth} dbar</button> <span class="oa-panel-aside">(about ${depth} m)</span></div>
       <div class="oa-panel-row">Measured on: <button type="button" class="oa-how" data-how="time" aria-haspopup="dialog" aria-expanded="false">${dayText}</button></div>
       ${statusLine}
-      <div class="oa-panel-chart-label">Temperature by depth</div>
+      <div class="oa-panel-chart-label">Temperature by pressure</div>
       ${temperatureDepthChart(float.depthProfile, tempColor(float.surfaceTempC))}
       <div class="oa-panel-chart-label">Temperature vs salinity <span class="oa-panel-chart-note">psu: about grams of salt per kg of water</span></div>
       ${temperatureSalinityChart(float.depthProfile)}

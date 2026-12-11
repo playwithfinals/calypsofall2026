@@ -25,6 +25,30 @@ export type LiveResult = { float: FloatData; live: boolean };
 
 const cache = new Map<number, { at: number; float: FloatData | null }>();
 
+// Columns requested from ERDDAP, in this order.
+export const COLUMNS =
+  "cycle_number,time,latitude,longitude,data_mode," +
+  "pres,temp,psal,pres_qc,temp_qc,psal_qc," +
+  "pres_adjusted,temp_adjusted,psal_adjusted,pres_adjusted_qc,temp_adjusted_qc,psal_adjusted_qc";
+
+const GOOD_QC = new Set(["1", "2"]); // good, probably good
+
+// Picks the values Argo recommends, like argopy's "standard" mode: adjusted
+// values for corrected profiles (data mode A or D), raw values for
+// real-time ones (R), and only readings flagged good or probably good.
+function reading(cols: string[]): Reading | null {
+  const [, , , , mode, p, t, s, pq, tq, sq, pa, ta, sa, paq, taq, saq] = cols;
+  const useAdjusted = mode === "A" || mode === "D";
+  const v = useAdjusted ? [pa, ta, sa, paq, taq, saq] : [p, t, s, pq, tq, sq];
+  if (![v[3], v[4], v[5]].every((q) => GOOD_QC.has(q ?? ""))) return null;
+  const r = { pressureDbar: Number(v[0]), temperatureC: Number(v[1]), salinityPsu: Number(v[2]) };
+  return [r.pressureDbar, r.temperatureC, r.salinityPsu].every(
+    (x) => v[0] !== "" && Number.isFinite(x),
+  )
+    ? r
+    : null;
+}
+
 // Parses ERDDAP's CSV (header row, units row, then data) and keeps the
 // newest cycle. Returns null if there's nothing usable.
 export function parseLatestProfile(csv: string) {
@@ -35,15 +59,11 @@ export function parseLatestProfile(csv: string) {
     { time: string; lat: number; lon: number; readings: Reading[] }
   >();
   for (const line of rows) {
-    const [cyc, time, lat, lon, pres, temp, psal] = line.split(",");
+    const cols = line.split(",");
+    const [cyc, time, lat, lon] = cols;
     const c = Number(cyc);
-    const r = { pressureDbar: Number(pres), temperatureC: Number(temp), salinityPsu: Number(psal) };
-    if (
-      !Number.isFinite(c) ||
-      !time ||
-      ![r.pressureDbar, r.temperatureC, r.salinityPsu].every(Number.isFinite)
-    )
-      continue;
+    const r = reading(cols);
+    if (!Number.isFinite(c) || !time || !r) continue;
     if (!byCycle.has(c)) byCycle.set(c, { time, lat: Number(lat), lon: Number(lon), readings: [] });
     byCycle.get(c)!.readings.push(r);
     if (c > best) best = c;
@@ -93,7 +113,7 @@ export async function getLatestFloat(
   let fresh: FloatData | null = null;
   try {
     const start = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
-    const query = `cycle_number,time,latitude,longitude,pres,temp,psal&platform_number="${Math.trunc(bundled.wmo)}"&time>=${start}T00:00:00Z`;
+    const query = `${COLUMNS}&platform_number="${Math.trunc(bundled.wmo)}"&time>=${start}T00:00:00Z`;
     const res = await fetchImpl(`${ERDDAP}?${encodeURI(query)}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

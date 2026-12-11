@@ -1,9 +1,10 @@
 // The two profile charts in the float log: plain plots, one ink line
 // each, on simple axes. No colour coding, no animation.
-// - Temperature by depth.
+// - Temperature by pressure.
 // - Temperature against salinity, with its two ends labelled (surface
 //   and the deepest reading) so you can tell which way is down.
-// Depth is pressure in dbar, shown as metres (1 dbar is about 1 m).
+// The vertical axis is sea pressure in dbar, as Argo reports it (1 dbar is
+// about 1 m of depth).
 
 const W = 300;
 const H = 216;
@@ -54,8 +55,8 @@ export function temperatureDepthChart(profile, color) {
   const y = (d) => Y0 + (d / (dMax || 1)) * (Y1 - Y0);
   const pts = profile.map((p) => `${x(p.temperatureC).toFixed(1)},${y(p.pressureDbar).toFixed(1)}`).join(' ');
   return `
-    <svg class="oa-chart oa-pc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperature against depth for this float">
-      ${frame(ticks(tMin, tMax), ticks(0, dMax), 'Temperature (°C)', 'Depth (m)', x, y)}
+    <svg class="oa-chart oa-pc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperature against pressure for this float">
+      ${frame(ticks(tMin, tMax), ticks(0, dMax), 'Temperature (°C)', 'Pressure (dbar)', x, y)}
       <polyline class="oa-pc-line" points="${pts}"${color ? ` style="stroke: ${color}"` : ''} />
       <circle class="oa-pc-start" cx="${x(temps[0]).toFixed(1)}" cy="${y(profile[0].pressureDbar).toFixed(1)}" r="3.2" />
       <circle class="oa-pc-endmark" cx="${x(temps[temps.length - 1]).toFixed(1)}" cy="${y(profile[profile.length - 1].pressureDbar).toFixed(1)}" r="2.4" />
