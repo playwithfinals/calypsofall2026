@@ -7,7 +7,12 @@ export type AskInput = {
   history: AskTurn[];
   session?: string | null;
   name?: string | null;
+  source?: AskSource;
 };
+
+// Which server live answers use, picked in the "Data servers" panel.
+export const ASK_SOURCES = ["auto", "erddap", "gdac", "s3", "snapshot"] as const;
+export type AskSource = (typeof ASK_SOURCES)[number];
 
 // A visit's tag, made in the browser: word-word-number, e.g. "blue-otter-42".
 export const SESSION_TAG = /^[a-z]{2,10}-[a-z]{2,10}-\d{2}$/;
@@ -43,7 +48,8 @@ export function validateAskInput(data: unknown): AskInput | null {
     }
   }
   const session = typeof d['session'] === "string" && SESSION_TAG.test(d['session']) ? d['session'] : null;
-  return { wmo, question, note, history, session, name: cleanName(d['name']) };
+  const source = (ASK_SOURCES as readonly unknown[]).includes(d['source']) ? (d['source'] as AskSource) : "auto";
+  return { wmo, question, note, history, session, name: cleanName(d['name']), source };
 }
 
 // Field-note voice rule: never an em dash.

@@ -59,16 +59,16 @@ describe("live float lookup", () => {
     const down = vi.fn(async () => {
       throw new Error("timeout");
     });
-    const res = await getLatestFloat(bundled(2), down as unknown as typeof fetch);
+    const res = await getLatestFloat(bundled(2), "auto", down as unknown as typeof fetch);
     expect(res.live).toBe(false);
     expect(res.float.time).toBe("2026-11-12T22:52:26Z");
-    await getLatestFloat(bundled(2), down as unknown as typeof fetch);
+    await getLatestFloat(bundled(2), "auto", down as unknown as typeof fetch);
     expect(down).toHaveBeenCalledTimes(1);
   });
 
   it("asks ERDDAP for just this float", async () => {
     const ok = vi.fn(async (_url: string) => new Response(csv));
-    const res = await getLatestFloat(bundled(3), ok as unknown as typeof fetch);
+    const res = await getLatestFloat(bundled(3), "erddap", ok as unknown as typeof fetch);
     expect(res.live).toBe(true);
     expect(decodeURI(ok.mock.calls[0]![0])).toContain('platform_number="3"');
   });

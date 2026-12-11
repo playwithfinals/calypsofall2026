@@ -43,6 +43,7 @@ type Float = {
   maxDepthDbar: number;
   depthProfile: { pressureDbar: number; temperatureC: number; salinityPsu: number }[];
   trajectory: { lat: number; lon: number; time: string }[];
+  dac?: string | null;
 };
 
 // The extremes, worked out from every reading. The profile rows sent to
@@ -115,9 +116,9 @@ export async function askAboutFloat(input: AskInput, apiKey: string | undefined,
   if (!apiKey) return { error: "Asking questions isn't set up on this copy of the site yet." };
   const bundled = (loadArgoFloats() as Float[]).find((f: Float) => f.wmo === input.wmo);
   if (!bundled) return { error: "That float isn't in this dataset." };
-  const { float, live } = await getLatestFloat(bundled);
+  const { float, live, server } = await getLatestFloat(bundled, input.source ?? "auto");
   const dataNote = live
-    ? `Fetched live from Argo's ERDDAP server just now. The map on the page still shows the snapshot from ${bundled.time.slice(0, 10)}.`
+    ? `Fetched live from ${server} just now. The map on the page still shows the snapshot from ${bundled.time.slice(0, 10)}.`
     : `From the site's data snapshot (the float's profile from ${bundled.time.slice(0, 10)}).`;
 
   const runIdFetch = createLovableAiGatewayRunIdFetch();

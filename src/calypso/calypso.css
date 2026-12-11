@@ -805,11 +805,30 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 .oa-ask-send { background: var(--oa-ink); color: var(--oa-paper); border-color: var(--oa-ink); }
 .oa-ask-send:disabled { opacity: 0.5; cursor: default; transform: none; }
 /* Live status under the map: a small dot and one line. */
-.oa-live { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12px; opacity: 0.7; }
+.oa-live { margin: 10px 0 0; font-size: 12px; text-align: center; }
 .oa-live:empty { display: none; }
+.oa-live-line { font: inherit; color: var(--oa-ink); background: none; border: 0; padding: 4px 6px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; opacity: 0.75; border-radius: 6px; }
+.oa-live-line:hover, .oa-live-line[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, var(--oa-ink) 5%, transparent); }
+.oa-live-more { text-decoration: underline dotted; text-underline-offset: 3px; }
 .oa-live-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #9aa5a4; }
-.oa-live[data-state="ok"] .oa-live-dot { background: #2f9e6e; animation: oa-live-pulse 2.4s ease-in-out infinite; }
-.oa-live[data-state="down"] .oa-live-dot { background: #d08a2e; }
+.oa-live[data-state="ok"] .oa-live-line .oa-live-dot { background: #2f9e6e; animation: oa-live-pulse 2.4s ease-in-out infinite; }
+.oa-live[data-state="down"] .oa-live-line .oa-live-dot { background: #d08a2e; }
+.oa-servers { max-width: 520px; margin: 10px auto 0; padding: 14px 16px; text-align: left; background: #fff; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--oa-ink) 14%, transparent); }
+.oa-servers-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.oa-servers-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+.oa-servers-list li + li { border-top: 1px solid color-mix(in srgb, var(--oa-ink) 8%, transparent); }
+.oa-servers-list li[data-state="ok"] .oa-live-dot { background: #2f9e6e; }
+.oa-servers-list li[data-state="down"] .oa-live-dot { background: #d08a2e; }
+.oa-servers-name { flex: 1; }
+.oa-servers-state { opacity: 0.6; font-variant-numeric: tabular-nums; }
+.oa-servers-inuse { font-size: 11px; padding: 1px 8px; border-radius: 999px; color: var(--oa-paper); background: var(--oa-ink); }
+.oa-servers-pick { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.oa-servers-pick legend { padding: 0; margin-bottom: 6px; font-size: 12px; opacity: 0.6; }
+.oa-servers-pick label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.oa-servers-pick input { accent-color: var(--oa-ink); margin: 0; }
+.oa-servers-note { margin: 12px 0 0; font-size: 11px; opacity: 0.6; line-height: 1.5; }
 @keyframes oa-live-pulse { 50% { box-shadow: 0 0 0 4px rgba(47, 158, 110, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .oa-live-dot { animation: none !important; } }
 /* Profile button, top-right corner (like a video-call app's avatar). It sits

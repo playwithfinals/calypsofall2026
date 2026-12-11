@@ -33,3 +33,12 @@ describe("visit tag and optional name", () => {
     expect(validateAskInput({ ...base, name: "x".repeat(41) })!.name).toBeNull();
   });
 });
+
+describe("server choice", () => {
+  const base = { wmo: 1902111, question: "how deep?" };
+  it("accepts the five choices and falls back to auto", () => {
+    for (const s of ["auto", "erddap", "gdac", "s3", "snapshot"]) expect(validateAskInput({ ...base, source: s })!.source).toBe(s);
+    expect(validateAskInput({ ...base, source: "http://evil" })!.source).toBe("auto");
+    expect(validateAskInput(base)!.source).toBe("auto");
+  });
+});

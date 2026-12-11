@@ -39,7 +39,7 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 | Map, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
 | Note under each float | ✅ written by simple built-in rules | nothing needed |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
-| Live status under the map | ✅ works | nothing needed |
+| Live status and "Servers" panel under the map (pick ERDDAP, GDAC, S3 mirror or snapshot) | ✅ works | nothing needed |
 | Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the map

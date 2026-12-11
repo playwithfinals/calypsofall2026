@@ -2,6 +2,7 @@ import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { requestFloatAnswer } from '../ask/askFloat.functions';
 import { sessionTag, loadName } from './profile.js';
+import { getServerChoice } from './liveStatus.js';
 
 const SUGGESTIONS = [
   'What is this curve telling me?',
@@ -67,7 +68,7 @@ export function wireAskFloat(host) {
       const res = await requestFloatAnswer({
         // The server writes its own field note from the dataset, so the
         // page's copy isn't sent.
-        data: { wmo: selectedFloatId.value, question: q, history, session: sessionTag(), name: loadName() },
+        data: { wmo: selectedFloatId.value, question: q, history, session: sessionTag(), name: loadName(), source: getServerChoice() },
       });
       if (myToken !== token) return;
       pending.classList.remove('oa-ask-pending');

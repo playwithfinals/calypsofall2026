@@ -231,7 +231,7 @@ function CalypsoPage() {
             {"\u21ba"}
           </button>
         </div>
-        <p id="oa-live" className="oa-live" aria-live="polite"></p>
+        <div id="oa-live" className="oa-live" aria-live="polite"></div>
         {/* About this data: small numbers under the map, each clickable. */}
         <dl id="oa-stats" className="oa-stats oa-stats-under"></dl>
         <aside id="oa-inspector" className="oa-inspector" aria-live="polite">
@@ -378,8 +378,9 @@ function CalypsoPage() {
             <p>
               The note under each float is written by a few simple rules from four of its numbers:
               its ID, its temperature near the surface, its deepest reading and the date. For a question, the
-              server first asks Argo&rsquo;s ERDDAP server for that float&rsquo;s latest profile
-              (falling back to the snapshot if it doesn&rsquo;t answer), and the model only sees
+              server first gets that float&rsquo;s latest profile from a live Argo server (ERDDAP, the
+              GDAC or its S3 mirror; pick one under &ldquo;Servers&rdquo; below the map), falling back
+              to the snapshot if none answers, and the model only sees
               that one float&rsquo;s measurements. It is told to stick to them, but language models
               can still slip, so double-check anything important.
             </p>
