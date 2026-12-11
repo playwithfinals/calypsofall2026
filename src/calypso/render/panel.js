@@ -4,7 +4,7 @@ import { theme } from '../theme.js';
 import { generateFieldNote } from '../notes/fieldNotes.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
 import { getDatasetMeta, snapshotDate } from '../data/index.js';
-import { temperatureChart, salinityChart } from '../site/profileCharts.js';
+import { temperatureChart, salinityChart, wireProfileCharts } from '../site/profileCharts.js';
 
 // float.time goes into innerHTML below, so escape it to be safe.
 function escapeHtml(str) {
@@ -27,10 +27,13 @@ export function createInfoPanel(container, floats) {
   });
 
   let typeTimer = null;
+  let unwireCharts = null;
 
-  return effect(() => {
+  const dispose = effect(() => {
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
     clearInterval(typeTimer);
+    unwireCharts?.();
+    unwireCharts = null;
 
     if (!float) {
       panel.hidden = true;
@@ -71,12 +74,16 @@ export function createInfoPanel(container, floats) {
       <div class="oa-note-source">Written by simple rules from this float\u2019s own numbers</div>
     `;
 
-
-    drawInLines(panel);
+    unwireCharts = wireProfileCharts(panel, float.depthProfile);
 
     const noteEl = panel.querySelector('#oa-field-note');
     if (noteEl) typeTimer = typewrite(noteEl, generateFieldNote(float));
   });
+  return () => {
+    dispose();
+    unwireCharts?.();
+    clearInterval(typeTimer);
+  };
 }
 
 // Types the note out a few characters at a time. Restarted on every
@@ -91,22 +98,3 @@ function typewrite(el, text) {
   return id;
 }
 
-// The charts are in site/profileCharts.js.
-
-// Chart lines draw in once when a float is picked. Skipped for reduced
-// motion or where SVG geometry isn't available.
-function drawInLines(panel) {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  for (const line of panel.querySelectorAll('.oa-chart polyline')) {
-    try {
-      const length = line.getTotalLength();
-      line.style.strokeDasharray = String(length);
-      line.style.strokeDashoffset = String(length);
-      line.getBoundingClientRect();
-      line.style.transition = 'stroke-dashoffset 700ms ease';
-      requestAnimationFrame(() => { line.style.strokeDashoffset = '0'; });
-    } catch {
-      // leave the line drawn as is
-    }
-  }
-}
