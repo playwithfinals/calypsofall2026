@@ -695,15 +695,16 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 }
 .oa-inspector .oa-panel[hidden] { display: none; }
 .oa-inspector .oa-panel > :nth-child(-n+5) { grid-column: 1; }
-.oa-inspector .oa-panel > :nth-child(1) { grid-row: 1; font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 400; margin-bottom: 8px; }
+.oa-inspector .oa-panel > :nth-child(1) { grid-column: 1 / -1; grid-row: 1; font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 400; margin-bottom: 8px; }
 .oa-inspector .oa-panel > :nth-child(2) { grid-row: 2; }
 .oa-inspector .oa-panel > :nth-child(3) { grid-row: 3; }
 .oa-inspector .oa-panel > :nth-child(4) { grid-row: 4; }
 .oa-inspector .oa-panel > :nth-child(5) { grid-row: 5; }
-.oa-inspector .oa-panel > :nth-child(6) { grid-column: 2; grid-row: 1; align-self: end; }
-.oa-inspector .oa-panel > :nth-child(7) { grid-column: 2; grid-row: 2 / span 4; }
-.oa-inspector .oa-panel > :nth-child(8) { grid-column: 3; grid-row: 1; align-self: end; }
-.oa-inspector .oa-panel > :nth-child(9) { grid-column: 3; grid-row: 2 / span 4; }
+/* Title row spans the full width, so the close button sits top-right. */
+.oa-inspector .oa-panel > :nth-child(6) { grid-column: 2; grid-row: 2; align-self: end; }
+.oa-inspector .oa-panel > :nth-child(7) { grid-column: 2; grid-row: 3 / span 3; }
+.oa-inspector .oa-panel > :nth-child(8) { grid-column: 3; grid-row: 2; align-self: end; }
+.oa-inspector .oa-panel > :nth-child(9) { grid-column: 3; grid-row: 3 / span 3; }
 .oa-inspector .oa-panel > :nth-child(10) { grid-column: 1 / -1; grid-row: 6; margin-top: 20px; font-family: 'Fraunces', Georgia, serif; font-size: 19px; line-height: 1.5; max-width: 62ch; }
 .oa-inspector .oa-panel > :nth-child(11) { grid-column: 1 / -1; grid-row: 7; }
 .oa-inspector .oa-panel svg { width: 100%; height: auto; max-height: 180px; }
