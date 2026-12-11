@@ -36,11 +36,11 @@ from fingerprint import fingerprint
 OUT_PATH = Path(__file__).parent.parent / "src" / "calypso" / "data" / "argo_sample.json"
 
 # Most floats on the map. The site has no limit of its own.
-MAX_FLOATS = 18
+MAX_FLOATS = 20
 
 # Small regions in different ocean basins, so the floats spread across the
 # map and each query stays light. Each region gives at most
-# FLOATS_PER_REGION floats.
+# FLOATS_PER_REGION floats; the Arctic box gives two.
 REGIONS = [
     ("North Atlantic", [-60, -10], [30, 60]),
     ("North Pacific", [-170, -120], [20, 45]),
@@ -48,6 +48,10 @@ REGIONS = [
     ("South Pacific", [-140, -90], [-40, -10]),
     ("Indian Ocean", [50, 90], [-30, 0]),
     ("Southern Ocean", [-60, -20], [-65, -45]),
+    # Fram Strait and the Nansen Basin, north of Svalbard: where Atlantic
+    # water enters the Arctic Ocean. Floats here surface only when the sea
+    # ice lets them.
+    ("Arctic Ocean", [-20, 40], [76, 86], 2),
 ]
 FLOATS_PER_REGION = 3  # keeps each query small and keeps any one basin from dominating
 
@@ -95,7 +99,7 @@ def _extract_trajectory(full_ds, wmo):
         points.append({
             "lat": round(lat, 3),
             "lon": round(lon, 3),
-            "time": str(np.asarray(c["TIME"].values[0])),
+            "time": np.datetime_as_string(np.asarray(c["TIME"].values[0]).astype("datetime64[s]")) + "Z",
         })
     return points
 
@@ -144,7 +148,8 @@ def _extract_profile(full_ds, prof, wmo):
         "wmo": int(wmo),
         "lat": round(float(prof["LATITUDE"].values[0]), 3),
         "lon": round(float(prof["LONGITUDE"].values[0]), 3),
-        "time": str(np.asarray(prof["TIME"].values[0])),
+        # UTC with an explicit "Z", so browsers don't read it as local time.
+        "time": np.datetime_as_string(np.asarray(prof["TIME"].values[0]).astype("datetime64[s]")) + "Z",
         "pressure_dbar": [round(v, 1) for v in pres[valid].tolist()],
         "temperature_c": [round(v, 3) for v in temp[valid].tolist()],
         "salinity_psu": [round(v, 3) for v in psal[valid].tolist()],
@@ -156,7 +161,7 @@ def _extract_profile(full_ds, prof, wmo):
 # PATH 1: LIVE GDAC/ERDDAP
 # ---------------------------------------------------------------------------
 
-def _fetch_region_once(region_name, lon_range, lat_range):
+def _fetch_region_once(region_name, lon_range, lat_range, per_region=None):
     """One query for one region. Raises on failure. Returns up to
     FLOATS_PER_REGION recent profiles."""
     start, end = _recent_date_range()
@@ -166,7 +171,7 @@ def _fetch_region_once(region_name, lon_range, lat_range):
     box = lon_range + lat_range + PRES_RANGE + [start, end]
     ds = argopy.DataFetcher().region(box).load().data
 
-    wmos = np.unique(ds["PLATFORM_NUMBER"].values)[:FLOATS_PER_REGION]
+    wmos = np.unique(ds["PLATFORM_NUMBER"].values)[: per_region or FLOATS_PER_REGION]
     floats = []
     for wmo in wmos:
         sub = ds.where(ds["PLATFORM_NUMBER"] == wmo, drop=True)
@@ -189,11 +194,11 @@ def _fetch_region_once(region_name, lon_range, lat_range):
     return floats
 
 
-def _fetch_region(region_name, lon_range, lat_range):
+def _fetch_region(region_name, lon_range, lat_range, per_region=None):
     """Retries one region up to RETRY_ATTEMPTS times, then skips it."""
     for attempt in range(1, RETRY_ATTEMPTS + 1):
         try:
-            return _fetch_region_once(region_name, lon_range, lat_range)
+            return _fetch_region_once(region_name, lon_range, lat_range, per_region)
         except Exception as e:
             print(f"    {region_name} attempt {attempt} failed: {type(e).__name__}: {e}")
             if attempt < RETRY_ATTEMPTS:
@@ -206,9 +211,9 @@ def fetch_live():
     """Queries every region and combines the floats. Raises only if every
     region came back empty."""
     all_floats = []
-    for region_name, lon_range, lat_range in REGIONS:
+    for region_name, lon_range, lat_range, *per_region in REGIONS:
         print(f"  live ERDDAP: {region_name}")
-        region_floats = _fetch_region(region_name, lon_range, lat_range)
+        region_floats = _fetch_region(region_name, lon_range, lat_range, *per_region)
         all_floats.extend(region_floats)
         if len(all_floats) >= MAX_FLOATS:
             break
@@ -220,9 +225,25 @@ def fetch_live():
 
 
 # Floats to fetch from the GDAC servers when ERDDAP fails: one per basin,
-# all reporting on 2026-11-18. Floats stop after 4-5 years, so refresh
-# this list from a good ERDDAP run now and then.
-GDAC_DIRECT_WMOS = [1902111, 1902649, 1901929, 1902468, 1901762, 1902808]
+# plus one in the Arctic (4904038, Fram Strait), all reporting in
+# December 2026. Floats stop after 4-5 years, so refresh this list from a
+# good ERDDAP run now and then.
+GDAC_DIRECT_WMOS = [1902111, 1902649, 1901929, 1902468, 1901762, 1902808, 4904038]
+
+
+def _gdac_wmos():
+    """Floats for the GDAC backups: the ones in the current data file when
+    it came from a live server (so the list renews itself every good week),
+    else GDAC_DIRECT_WMOS."""
+    try:
+        doc = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+        if str(doc.get("source", "")).startswith("live"):
+            wmos = [int(f["wmo"]) for f in doc.get("floats", [])]
+            if wmos:
+                return wmos[:MAX_FLOATS]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return GDAC_DIRECT_WMOS[:MAX_FLOATS]
 
 
 def fetch_live_gdac_direct():
@@ -233,12 +254,17 @@ def fetch_live_gdac_direct():
     argopy.set_options(src="gdac", gdac=server, api_timeout=120)
 
     floats = []
-    for wmo in GDAC_DIRECT_WMOS[:MAX_FLOATS]:
-        f = argopy.DataFetcher(src="gdac", gdac=server).float(wmo)
-        ds = f.load().data
-        last_cycle = int(ds["CYCLE_NUMBER"].max())
-        prof = ds.where(ds["CYCLE_NUMBER"] == last_cycle, drop=True).sortby("PRES")
-        result = _extract_profile(ds, prof, wmo)
+    for wmo in _gdac_wmos():
+        # One bad float (retired, or a broken file) is skipped, not fatal.
+        try:
+            f = argopy.DataFetcher(src="gdac", gdac=server).float(wmo)
+            ds = f.load().data
+            last_cycle = int(ds["CYCLE_NUMBER"].max())
+            prof = ds.where(ds["CYCLE_NUMBER"] == last_cycle, drop=True).sortby("PRES")
+            result = _extract_profile(ds, prof, wmo)
+        except Exception as e:
+            print(f"    skip {wmo}: {type(e).__name__}: {e}")
+            continue
         if result:
             floats.append(result)
             print(f"    ok   {wmo}")
@@ -259,12 +285,17 @@ def fetch_live_gdac_s3():
     argopy.set_options(src="gdac", gdac=server, api_timeout=120)
 
     floats = []
-    for wmo in GDAC_DIRECT_WMOS[:MAX_FLOATS]:
-        f = argopy.DataFetcher(src="gdac", gdac=server).float(wmo)
-        ds = f.load().data
-        last_cycle = int(ds["CYCLE_NUMBER"].max())
-        prof = ds.where(ds["CYCLE_NUMBER"] == last_cycle, drop=True).sortby("PRES")
-        result = _extract_profile(ds, prof, wmo)
+    for wmo in _gdac_wmos():
+        # One bad float (retired, or a broken file) is skipped, not fatal.
+        try:
+            f = argopy.DataFetcher(src="gdac", gdac=server).float(wmo)
+            ds = f.load().data
+            last_cycle = int(ds["CYCLE_NUMBER"].max())
+            prof = ds.where(ds["CYCLE_NUMBER"] == last_cycle, drop=True).sortby("PRES")
+            result = _extract_profile(ds, prof, wmo)
+        except Exception as e:
+            print(f"    skip {wmo}: {type(e).__name__}: {e}")
+            continue
         if result:
             floats.append(result)
             print(f"    ok   {wmo}")

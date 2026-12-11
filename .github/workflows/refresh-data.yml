@@ -4,8 +4,9 @@
 #
 # Safe by design: it only commits when a live server answered (never the
 # old fallback sample), the data's check code verifies, and the tests and
-# build pass. If anything fails, the data on the site simply stays as it
-# was and GitHub emails the repo owner.
+# build pass, and at least 15 floats came back. If anything fails, the data
+# on the site simply stays as it was and GitHub emails the repo owner;
+# between runs the map's server bar still loads live profiles.
 #
 # Run it any time from GitHub: Actions > Refresh float data > Run workflow,
 # and pick a server there if one is misbehaving.
@@ -61,7 +62,13 @@ jobs:
         run: |
           old=$(git show HEAD:src/calypso/data/argo_sample.json | jq -r .sha256)
           new=$(jq -r .sha256 src/calypso/data/argo_sample.json)
-          if [ "$old" = "$new" ]; then
+          count=$(jq '.floats | length' src/calypso/data/argo_sample.json)
+          if [ "$count" -lt 15 ]; then
+            # A bad week (most regions failed): keep last week's fuller map.
+            echo "::notice::Only $count floats came back; keeping last week's data."
+            git checkout -- src/calypso/data/argo_sample.json
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif [ "$old" = "$new" ]; then
             echo "Same floats as last time; nothing to commit."
             git checkout -- src/calypso/data/argo_sample.json
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -93,4 +100,6 @@ jobs:
           src=$(jq -r .source src/calypso/data/argo_sample.json)
           day=$(jq -r .generated_at src/calypso/data/argo_sample.json)
           git commit -m "Refresh float data ($day, $src)"
+          # If main moved during the run, put this commit on top of it.
+          git pull --rebase origin main
           git push

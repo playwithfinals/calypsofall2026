@@ -5,6 +5,9 @@ Makes the site's science figures from the bundled float data
   fig2-profiles.svg   temperature and salinity against pressure, every float
   fig3-ts.svg         T-S diagram with potential density contours
   fig4-sst-lat.svg    surface temperature against latitude, with a fit
+  floats/<wmo>.svg    one float's latest profile: temperature, salinity and
+                      density against pressure, with its mixed-layer depth
+                      (opened from the float log on the site)
 
 Seawater properties use TEOS-10 through GSW-Python (the standard since 2010):
 Absolute Salinity, Conservative Temperature and potential density
@@ -62,12 +65,15 @@ def load():
         # Drawing only: at most ~250 points per float (Fig. 4 uses the
         # surface reading, which is always kept).
         n_readings = len(p)
+        p_all, t_all, sp_all = p, t, sp
         keep = np.unique(np.r_[np.arange(0, len(p), max(1, len(p) // 250)), len(p) - 1])
         p, t, sp = p[keep], t[keep], sp[keep]
         sa = gsw.SA_from_SP(sp, p, f["lon"], f["lat"])
         ct = gsw.CT_from_t(sa, t, p)
+        full_sa = gsw.SA_from_SP(sp_all, p_all, f["lon"], f["lat"])
+        full = {"p": p_all, "sa": full_sa, "ct": gsw.CT_from_t(full_sa, t_all, p_all)}
         floats.append({"wmo": f["wmo"], "lat": f["lat"], "lon": f["lon"], "time": f["time"][:10],
-                       "p": p, "t": t, "sa": sa, "ct": ct, "sst": t[0], "n": n_readings})
+                       "p": p, "t": t, "sa": sa, "ct": ct, "sst": t[0], "n": n_readings, "full": full})
     return doc, floats
 
 
@@ -171,6 +177,65 @@ def fig_sst_lat(doc, floats):
     return fig, {"slope": slope, "ci": (s_lo, s_hi), "r2": r2, "n": len(x)}
 
 
+def mixed_layer_depth(p, sig):
+    """Mixed-layer depth by the density-threshold method of de Boyer
+    Montegut et al. (2004, JGR 109, C12003): the first pressure below the
+    10 dbar reference where sigma0 is 0.03 kg/m3 denser than at 10 dbar,
+    interpolated between readings. Returns (depth, found): found is False
+    when the layer reaches the deepest reading, and None when there's no
+    reading near 10 dbar to start from."""
+    if p[0] > 15 or p[-1] < 10:
+        return None, False
+    ref = float(np.interp(10, p, sig))
+    below = np.nonzero((p > 10) & (sig >= ref + 0.03))[0]
+    if not len(below):
+        return float(p[-1]), False
+    i = below[0]
+    p0, s0 = (10.0, ref) if p[i - 1] < 10 else (p[i - 1], sig[i - 1])
+    return float(np.interp(ref + 0.03, [s0, sig[i]], [p0, p[i]])), True
+
+
+def _latlon(lat, lon):
+    return f"{abs(lat):.2f}°{'N' if lat >= 0 else 'S'}, {abs(lon):.2f}°{'E' if lon >= 0 else 'W'}"
+
+
+def fig_float(doc, f):
+    """One float's latest profile: Θ, S_A and sigma0 against pressure, all
+    readings, with the mixed layer shaded."""
+    full = f["full"]
+    sig = gsw.sigma0(full["sa"], full["ct"])
+    mld, found = mixed_layer_depth(full["p"], sig)
+    c = TEMP_CMAP(TEMP_NORM(f["sst"]))
+    fig, axes = plt.subplots(1, 3, figsize=(9, 5.2), sharey=True)
+    series = [(full["ct"], "Conservative Temperature, Θ (°C)", "Temperature"),
+              (full["sa"], "Absolute Salinity, S$_A$ (g/kg)", "Salinity"),
+              (sig, r"Potential density, $\sigma_0$ (kg/m$^3$ $-$ 1000)", "Density")]
+    for ax, (x, xlabel, title) in zip(axes, series):
+        if mld is not None:
+            ax.axhspan(0, mld, color=c, alpha=0.10, lw=0)
+            ax.axhline(mld, color=INK, lw=0.8, ls="--", alpha=0.6)
+        ax.plot(x, full["p"], color=c, lw=1.4)
+        ax.set_xlabel(xlabel)
+        ax.set_title(title, loc="left", fontsize=11)
+    axes[0].set_ylabel("Sea pressure (dbar)")
+    axes[0].set_ylim(max(full["p"].max() * 1.03, 50), 0)
+    day = np.datetime64(f["time"]).astype("datetime64[D]").item()
+    fig.suptitle(f"Float {f['wmo']} · {day.strftime('%b')} {day.day}, {day.year} · {_latlon(f['lat'], f['lon'])}",
+                 x=0.01, ha="left", fontsize=12, fontweight="bold")
+    if mld is None:
+        note = "Mixed layer: not computed (no reading near 10 dbar)"
+    elif found:
+        note = f"Shaded: mixed layer, {mld:,.0f} dbar deep ($\\sigma_0$ within 0.03 kg/m$^3$ of its 10 dbar value)"
+    else:
+        note = f"Shaded: mixed layer reaches the deepest reading, {mld:,.0f} dbar ($\\sigma_0$ within 0.03 kg/m$^3$)"
+    fig.text(0.01, 0.905, note, fontsize=9, alpha=0.8, ha="left")
+    fig.text(0.01, 0.01, f"Argo data, {doc.get('source', 'Argo')}, snapshot {doc.get('generated_at', '?')} · "
+             f"{len(full['p']):,} readings, QC good only · TEOS-10 (GSW) · "
+             "mixed layer after de Boyer Montégut et al. (2004)", fontsize=8, alpha=0.6, ha="left", va="bottom")
+    fig.subplots_adjust(left=0.08, right=0.98, bottom=0.14, top=0.83, wspace=0.1)
+    return fig, mld, found
+
+
 def main(preview=None):
     doc, floats = load()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -180,11 +245,24 @@ def main(preview=None):
     fig, stats = fig_sst_lat(doc, floats)
     fig.savefig(OUT / "fig4-sst-lat.svg", metadata={"Date": None})
     plt.close(fig)
+    # One chart per float. Old floats' charts are removed so the folder
+    # always matches the data file.
+    per_float = OUT / "floats"
+    per_float.mkdir(exist_ok=True)
+    for old in per_float.glob("*.svg"):
+        old.unlink()
+    for f in floats:
+        fig, mld, found = fig_float(doc, f)
+        fig.savefig(per_float / f"{f['wmo']}.svg", metadata={"Date": None})
+        if preview:
+            fig.savefig(Path(preview) / f"float-{f['wmo']}.png", dpi=110)
+        plt.close(fig)
+        print(f"  float {f['wmo']}: mixed layer {'n/a' if mld is None else f'{mld:.0f} dbar'}{'' if found else ' (to bottom)'}")
     if preview:  # PNG copies for checking by eye
         for i, fig in enumerate((fig_profiles(doc, floats), fig_ts(doc, floats), fig_sst_lat(doc, floats)[0]), 2):
             fig.savefig(Path(preview) / f"fig{i}.png", dpi=110)
             plt.close(fig)
-    print(f"wrote 3 figures to {OUT} from {len(floats)} floats; "
+    print(f"wrote 3 figures and {len(floats)} float charts to {OUT}; "
           f"SST slope {stats['slope']:.3f} C/deg, R2 {stats['r2']:.2f}")
 
 
