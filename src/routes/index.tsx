@@ -286,55 +286,7 @@ function CalypsoPage() {
           <p>
             A single profile tells you about one spot on one day. Put thousands together, every ten
             days since the early 2000s, and you can watch the ocean change, including how much heat
-            it is soaking up. Here are the floats on this page, together.
-          </p>
-          <figure className="oa-plate oa-science">
-            <img
-              src="/figures/fig2-profiles.svg"
-              width="900"
-              height="560"
-              alt="Temperature and salinity against pressure for every float on this page, from the surface to 2,000 dbar, coloured by surface temperature"
-              loading="lazy"
-            />
-            <figcaption>
-              Fig. 2. Every float on this page, surface to 2,000 dbar. Temperature drops fast through
-              the top few hundred metres (the thermocline), then changes slowly. Lines are coloured
-              by surface temperature, like the map.
-            </figcaption>
-          </figure>
-          <figure className="oa-plate oa-science">
-            <img
-              src="/figures/fig3-ts.svg"
-              width="740"
-              height="600"
-              alt="Temperature against salinity for every float, with dashed lines of equal potential density"
-              loading="lazy"
-            />
-            <figcaption>
-              Fig. 3. Temperature against salinity, the way oceanographers tell water masses apart.
-              Dashed lines join water of equal density; deep water spreads along them, not across.
-              The blue lines are the high-latitude floats (Southern Ocean and northern North
-              Atlantic), with colder, fresher water.
-            </figcaption>
-          </figure>
-          <figure className="oa-plate oa-science">
-            <img
-              src="/figures/fig4-sst-lat.svg"
-              width="740"
-              height="480"
-              alt="Surface temperature of each float against its distance from the equator, with a least-squares line and 95% bootstrap band"
-              loading="lazy"
-            />
-            <figcaption>
-              Fig. 4. Surface temperature falls steadily away from the equator. The line is a
-              least-squares fit with a 95% bootstrap band; the slope, R&sup2; and sample size are on
-              the plot. It describes these floats this month, not a climate trend.
-            </figcaption>
-          </figure>
-          <p className="oa-science-note">
-            Figures 2&ndash;4 are made in Python (matplotlib, and GSW for the TEOS-10 seawater
-            standard) from the same quality-checked data as the map, and are redrawn whenever the
-            data refreshes (<a href="https://github.com/playwithfinals/calypsofall2026/blob/main/pipeline/make_figures.py">make_figures.py</a>).
+            it is soaking up.
           </p>
           <figure className="oa-plate">
             <img
