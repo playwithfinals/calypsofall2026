@@ -4,7 +4,7 @@ import { getDatasetMeta } from '../data/index.js';
 
 // The server bar under the map: pick an Argo server and press Update to
 // load every float's latest profile from it. The page does one update on
-// load with the saved choice, so the map shows today's data. "Weekly
+// load with the saved choice, so the map shows today's data. "Daily
 // snapshot" goes back to the data file. The choice is also used by "Ask
 // this float", and is saved in this browser.
 
@@ -13,7 +13,7 @@ const CHOICES = [
   ['erddap', 'Ifremer ERDDAP'],
   ['gdac', 'Argo GDAC'],
   ['s3', 'GDAC mirror (S3)'],
-  ['snapshot', 'Weekly snapshot'],
+  ['snapshot', 'Daily snapshot'],
 ];
 
 export function getServerChoice() {

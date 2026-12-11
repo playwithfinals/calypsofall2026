@@ -1,4 +1,4 @@
-# Takes a fresh snapshot of real Argo floats every week and commits it,
+# Takes a fresh snapshot of real Argo floats every day and commits it,
 # so the site stays current without anyone running the pipeline by hand.
 # The commit lands on main, which syncs to Lovable.
 #
@@ -6,7 +6,8 @@
 # old fallback sample), the data's check code verifies, and the tests and
 # build pass, and at least 15 floats came back. If anything fails, the data
 # on the site simply stays as it was and GitHub emails the repo owner;
-# between runs the map's server bar still loads live profiles.
+# between runs the map's server bar still loads live profiles. It commits
+# only when the floats changed, so quiet days add nothing to the history.
 #
 # Run it any time from GitHub: Actions > Refresh float data > Run workflow,
 # and pick a server there if one is misbehaving.
@@ -15,7 +16,7 @@ name: Refresh float data
 
 on:
   schedule:
-    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+    - cron: "0 6 * * *" # every day, 06:00 UTC
   workflow_dispatch:
     inputs:
       source:

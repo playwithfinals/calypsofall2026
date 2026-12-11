@@ -47,7 +47,7 @@ export function bootCalypso() {
   const container = document.getElementById('map');
   const uiLayer = document.getElementById('oa-map-ui');
   const floats = loadArgoFloats();
-  // The weekly data file as shipped, so the server bar can go back to it.
+  // The data file as shipped, so the server bar can go back to it.
   const snapshot = structuredClone(floats);
 
   let currentDispose = null;

@@ -368,14 +368,14 @@ function CalypsoPage() {
               floats in the Arctic, so the map isn&rsquo;t all one corner of the world. If that server
               is down it tries two backups, then a saved sample of older floats. It never makes data
               up, and it writes down which server answered plus a short check code, so anyone can
-              confirm later that not a single number has changed. This runs every Monday.
+              confirm later that not a single number has changed. This runs by itself every day.
             </p>
             <p>
-              Between those weekly runs, the bar under the map asks a live Argo server for each
+              Between those daily runs, the bar under the map asks a live Argo server for each
               float&rsquo;s latest profile when the page opens, and again when you press Update.
               You can pick the server: Ifremer&rsquo;s ERDDAP, the Argo GDAC (the original files
               the floats&rsquo; data centres publish), or its copy on Amazon S3. All three use the
-              same rule as the weekly file: corrected values where they exist, and only readings
+              same rule as the daily file: corrected values where they exist, and only readings
               flagged good.
             </p>
             <p id="oa-data-status" className="oa-data-status"></p>

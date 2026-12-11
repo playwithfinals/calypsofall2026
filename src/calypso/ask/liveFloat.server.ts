@@ -1,5 +1,5 @@
 // Gets a float's latest profile from a live Argo server when someone asks
-// about it, so answers use today's data, not only the weekly snapshot.
+// about it, so answers use today's data, not only the daily snapshot.
 // The visitor picks the server in the "Data servers" panel; "auto" tries
 // ERDDAP, then the GDAC, then the S3 mirror. Results are cached an hour per
 // float and server. If no server has anything newer, the bundled float is

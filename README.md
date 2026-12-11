@@ -39,7 +39,7 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 | Map, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
 | Note under each float | ✅ written by simple built-in rules | nothing needed |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
-| Server bar under the map: pick ERDDAP, GDAC, S3 mirror or the weekly snapshot, press Update, and every float reloads live | ✅ works | nothing needed |
+| Server bar under the map: pick ERDDAP, GDAC, S3 mirror or the daily snapshot, press Update, and every float reloads live | ✅ works | nothing needed |
 | Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the map
@@ -104,7 +104,7 @@ machines, so run it from a home or university network.
 | `src/calypso/notes/` | Field-note rules and float status (on schedule, overdue, gone quiet) |
 | `src/calypso/ask/` | "Ask this float": the server builds the prompt only from the bundled data |
 | `src/calypso/data/` | The float data snapshot and how the page reads it |
-| `pipeline/` | Python: the data snapshot script and the figure script (both run weekly by GitHub Actions) |
+| `pipeline/` | Python: the data snapshot script and the figure script (both run daily by GitHub Actions; tests run on every push) |
 | `public/figures/` | Figs. 2-4, drawn by `pipeline/make_figures.py` (matplotlib + GSW/TEOS-10) |
 | `src/calypso/__tests__/` | Tests, including security checks on the AI endpoint |
 
