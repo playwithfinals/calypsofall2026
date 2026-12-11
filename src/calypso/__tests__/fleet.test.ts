@@ -34,6 +34,15 @@ describe("the fleet index", () => {
     expect(parseFleetIndex("aoml/1/profiles/BR1_001.nc,20261201000000,1,1\naoml/1/profiles/R1_001D.nc,20261201000000,1,1")).toEqual([]);
   });
 
+  it("leaves out floats whose newest profile is older than `since`", () => {
+    // Float 3902557's April profiles were re-checked this week, so they are
+    // in the weekly index, but the float didn't surface this week.
+    const old = "aoml/3902557/profiles/D3902557_081.nc,20260509050345,-58.378,136.823,I,846,AO,20261209100926";
+    expect(parseFleetIndex(old)).toHaveLength(1);
+    expect(parseFleetIndex(old, Date.parse("2026-12-05T00:00:00Z"))).toEqual([]);
+    expect(parseFleetIndex(index, Date.parse("2026-12-05T00:00:00Z")).some((f) => f.wmo === 1902111)).toBe(true);
+  });
+
   it("drops rows without a usable position", () => {
     expect(parseFleetIndex("aoml/1901514/profiles/R1901514_549.nc,20261207192320,,44.6,I,846,AO,x")).toEqual([]);
     expect(parseFleetIndex("aoml/1901514/profiles/R1901514_549.nc,20261207192320,99999,44.6,I,846,AO,x")).toEqual([]);
@@ -45,11 +54,12 @@ describe("opening a fleet float", () => {
     const calls: string[] = [];
     const fake = vi.fn(async (url: string) => {
       calls.push(url);
-      if (url.endsWith(".txt")) return new Response(index + "\n" + Array.from({ length: 120 }, (_, i) => `aoml/${4900000 + i}/profiles/R${4900000 + i}_001.nc,20261201000000,1,1,A,846,AO,x`).join("\n"));
+      if (url.endsWith(".txt")) return new Response(index + "\n" + Array.from({ length: 120 }, (_, i) => `aoml/${4900000 + i}/profiles/R${4900000 + i}_001.nc,20261210000000,1,1,A,846,AO,x`).join("\n"));
       if (url.startsWith("https://data-argo.ifremer.fr/dac/")) return new Response("", { status: 503 });
       return new Response(nc);
     });
-    const f = await loadFleetFloat(1902111, fake as unknown as typeof fetch);
+    const now = Date.parse("2026-12-12T00:00:00Z");
+    const f = await loadFleetFloat(1902111, fake as unknown as typeof fetch, now);
     expect(calls.slice(1)).toEqual([
       "https://data-argo.ifremer.fr/dac/bodc/1902111/profiles/R1902111_089.nc",
       "https://argo-gdac-sandbox.s3.amazonaws.com/pub/dac/bodc/1902111/profiles/R1902111_089.nc",
@@ -57,7 +67,7 @@ describe("opening a fleet float", () => {
     expect(f).toMatchObject({ wmo: 1902111, time: "2026-12-11T08:55:58Z", dac: "bodc", surfaceTempC: 4.325 });
     expect(f!.depthProfile.length).toBeGreaterThan(500);
     // a float that isn't in this week's index
-    expect(await loadFleetFloat(1234567, fake as unknown as typeof fetch)).toBeNull();
+    expect(await loadFleetFloat(1234567, fake as unknown as typeof fetch, now)).toBeNull();
   });
 
   it("only accepts real float numbers", () => {
