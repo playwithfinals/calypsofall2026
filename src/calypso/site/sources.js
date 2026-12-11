@@ -66,14 +66,15 @@ function serverList(meta) {
   foot.className = 'oa-src-list-foot';
   foot.append('The script tries them in this order and writes down which one answered. The floats themselves belong to the ', ext('https://argo.ucsd.edu', 'Argo Program'), '.');
   box.append(ol, foot);
-  // Tamper evidence: the SHA-256 the pipeline stamped on the float data.
+  // Tamper evidence: a short check code from the hash the pipeline stamped
+  // on the float data (full SHA-256 on hover, for anyone who wants it).
   if (meta.sha256) {
     const fp = document.createElement('p');
     fp.className = 'oa-src-list-foot';
     const code = document.createElement('code');
-    code.textContent = `${meta.sha256.slice(0, 12)}…${meta.sha256.slice(-6)}`;
-    code.title = meta.sha256;
-    fp.append('Data fingerprint (SHA-256): ', code, '. Anyone can recheck it with pipeline/fingerprint.py.');
+    code.textContent = meta.sha256.slice(0, 8);
+    code.title = `Full SHA-256: ${meta.sha256}`;
+    fp.append('Data check code: ', code, '. If even one reading changed, this code would change. Anyone can recheck it with pipeline/fingerprint.py.');
     box.append(fp);
   }
   return box;

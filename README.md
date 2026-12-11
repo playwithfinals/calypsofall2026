@@ -88,7 +88,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python build_dataset.py            # rewrites src/calypso/data/argo_sample.json
-python fingerprint.py              # checks the data's SHA-256 fingerprint
+python fingerprint.py              # checks the data still matches its check code
 ```
 
 The script tries Ifremer's ERDDAP server first, then two other Argo servers, and as a last

@@ -39,7 +39,7 @@ def main(argv):
     if stored != computed:
         print(f"MISMATCH: stored {stored}\n          computed {computed}")
         return 1
-    print(f"ok: {len(doc['floats'])} floats match sha256 {computed}")
+    print(f"ok: {len(doc['floats'])} floats match check code {computed[:8]} (sha256 {computed})")
     return 0
 
 

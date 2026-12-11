@@ -366,8 +366,8 @@ function CalypsoPage() {
               floats per ocean region that reported in the last 30 days, across six regions, so the
               map isn&rsquo;t all one corner of the world. If that server is down it tries two
               backups, then a saved sample of older floats. It never makes data up, and it writes
-              down which server answered plus a fingerprint (SHA-256), so anyone can check the data
-              later.
+              down which server answered plus a short check code, so anyone can confirm later that
+              not a single number has changed.
             </p>
             <p id="oa-data-status" className="oa-data-status"></p>
           </div>
