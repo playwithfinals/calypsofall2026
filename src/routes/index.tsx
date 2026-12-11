@@ -121,6 +121,7 @@ function CalypsoPage() {
             <p className="oa-hero-kicker">
               <span className="oa-hero-dot" aria-hidden="true"></span>
               Research project, junior year, Fall 2026
+              <span id="oa-updated" className="oa-updated"></span>
             </p>
             <h1 className="oa-hero-title">
               <em>calypso</em>
@@ -134,7 +135,7 @@ function CalypsoPage() {
               a map of a few of them, built only from what they measured, with the source of every
               number one click away.
             </p>
-            <p className="oa-hero-byline">Bhavishya Srivastava &middot; Ankit Saha</p>
+            <p className="oa-hero-byline">Bhavishya Srivastava</p>
             <nav className="oa-pills" aria-label="Project links">
               <a className="oa-pill" href="/calypso-paper.pdf" target="_blank" rel="noopener">
                 Paper &#8599;
@@ -232,8 +233,6 @@ function CalypsoPage() {
           </button>
         </div>
         <div id="oa-live" className="oa-live" aria-live="polite"></div>
-        {/* This week's robot records, from the live fleet (site/records.js). */}
-        <div id="oa-records" className="oa-records"></div>
         {/* About this data: small numbers under the map, each clickable. */}
         <dl id="oa-stats" className="oa-stats oa-stats-under"></dl>
         <aside id="oa-inspector" className="oa-inspector" aria-live="polite">
@@ -373,12 +372,17 @@ function CalypsoPage() {
               confirm later that not a single number has changed. This runs by itself every day.
             </p>
             <p>
-              The small dots are the rest of the fleet: every Argo float that came up in the last
-              7 days, read live from the Argo GDAC&rsquo;s own list of this week&rsquo;s profiles
-              when the page opens. Tap one and the site reads that float&rsquo;s newest profile
-              file straight from the GDAC (or its copy on Amazon S3 if the GDAC is slow), with the
-              same rule as the daily file: corrected values where they exist, and only readings
-              flagged good.
+              The small dots are more of the fleet. Every morning a GitHub workflow takes the Argo
+              GDAC&rsquo;s list of this week&rsquo;s profiles, opens each float&rsquo;s newest file,
+              keeps the ones with readings flagged good, and puts one per 10&deg; square of ocean
+              on the map. Tap a dot and the site reads that float&rsquo;s newest file again, live,
+              with the same rule: corrected values where they exist, and only readings flagged good.
+              For a float&rsquo;s complete official record (its launch, every dive, all its charts
+              and files), each float log links to its page on{" "}
+              <a href="https://fleetmonitoring.euro-argo.eu/" target="_blank" rel="noopener">
+                Euro-Argo Fleet Monitoring
+              </a>
+              .
             </p>
             <p id="oa-data-status" className="oa-data-status"></p>
           </div>
@@ -458,7 +462,7 @@ function CalypsoPage() {
       </section>
 
       <footer className="oa-footer">
-        <p className="oa-footer-names">Bhavishya Srivastava &middot; Ankit Saha</p>
+        <p className="oa-footer-names">Bhavishya Srivastava</p>
         <p className="oa-footer-meta">Research project, junior year, Fall 2026</p>
         <p>
           <a href="#oa-threshold" className="oa-backtop">

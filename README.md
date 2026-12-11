@@ -7,7 +7,7 @@ sinks to 2,000 metres, rises back up measuring the water, and sends home what it
 calypso puts a recent sample of them on a map: pick a float to see what it measured, replay
 where it drifted, and click any number to see where it came from.
 
-By **Bhavishya Srivastava** and **Ankit Saha** · Research project, junior year, Fall 2026.
+By **Bhavishya Srivastava** · Research project, junior year, Fall 2026.
 
 **Live site:** https://calypsofall2026.lovable.app · **Paper:** [calypso-paper.pdf](public/calypso-paper.pdf)
 
@@ -39,8 +39,7 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 | Map, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
 | Note under each float | ✅ written by simple built-in rules | nothing needed |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
-| The whole live fleet on the map: every float that surfaced in the last 7 days (about 2,900) from the GDAC's weekly index; tap a dot to read its newest profile | ✅ works | nothing needed |
-| This week's robot records under the map: most dives, farthest north and south, first dives. Each holder's newest profile is checked to open; tap one to zoom there | ✅ works | nothing needed |
+| More of the fleet as small dots: one float with good readings per 10° square (about 385), rebuilt every morning; tap a dot to read its newest profile live | ✅ works | nothing needed |
 | Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the map
@@ -68,11 +67,12 @@ bun run build     # production build
 
 ### The float data updates itself
 
-Every Monday a GitHub Action (`.github/workflows/refresh-data.yml`) takes a new snapshot
-from the live Argo servers and commits it to `main`, which syncs to Lovable. It only commits
-when a live server answered, the data's check code verifies, and the tests and build pass;
-otherwise the site keeps its current data. To refresh now, or to pick a different server
-when one is down: GitHub → **Actions** → **Refresh float data** → **Run workflow**.
+Every day at 06:00 UTC a GitHub Action (`.github/workflows/refresh-data.yml`) builds the
+featured floats and the fleet dots from the live Argo servers and commits them. The page
+reads those files from GitHub, so new data is live within minutes, without republishing in
+Lovable; the clock at the top of the page says when it last ran. If a step fails, yesterday's
+data stays, and nothing is committed unless the tests and build pass. To run it now:
+GitHub → **Actions** → **Daily data** → **Run workflow**.
 
 To take a snapshot by hand instead you need **Python 3.12**
 (argopy's dependencies don't all support newer Python yet).
@@ -100,7 +100,7 @@ machines, so run it from a home or university network.
 |---|---|
 | `src/routes/index.tsx` | The page itself (all the text and sections) |
 | `src/calypso/boot.js` | Starts the map and everything else once the page loads |
-| `src/calypso/render/` | The map, the float log and the depth filter |
+| `src/calypso/render/` | The map and the float log |
 | `src/calypso/site/` | Smaller pieces: Fig. 1 (`cycleAnim.js`), drift replay, sources, "how do we know?" notes, floats bobbing |
 | `src/calypso/notes/` | Field-note rules and float status (on schedule, overdue, gone quiet) |
 | `src/calypso/ask/` | "Ask this float": the server builds the prompt only from the bundled data |
