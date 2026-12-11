@@ -14,6 +14,7 @@ import { wireListen } from './site/listen.js';
 import { wireCycleAnim } from './site/cycleAnim.js';
 import { wireSources } from './site/sources.js';
 import { wireLiveStatus } from './site/liveStatus.js';
+import { wireProfile } from './site/profile.js';
 import { wireProvenance } from './site/provenance.js';
 
 export function bootCalypso() {
@@ -88,6 +89,7 @@ export function bootCalypso() {
   disposers.push(wireSources(floats, document.getElementById('oa-inspector')));
   disposers.push(wireProvenance(floats));
   disposers.push(wireLiveStatus(document.getElementById('oa-live')));
+  disposers.push(wireProfile());
 
   // The ten-day cycle animation (a general picture, not one float).
   disposers.push(wireCycleAnim(document.getElementById('oa-cycle-anim'), floats));

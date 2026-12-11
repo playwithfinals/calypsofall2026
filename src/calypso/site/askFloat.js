@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { requestFloatAnswer } from '../ask/askFloat.functions';
+import { sessionTag, loadName } from './profile.js';
 
 const SUGGESTIONS = [
   'What is this curve telling me?',
@@ -29,7 +30,6 @@ export function wireAskFloat(host) {
         placeholder="Why is the surface so warm here?" aria-label="Ask a question about this float" />
       <button class="oa-ask-send" type="submit">Ask</button>
     </form>
-    <label class="oa-ask-who">Your name (optional) <input class="oa-ask-name" maxlength="40" autocomplete="given-name" /></label>
   `;
   host.appendChild(box);
   const log = box.querySelector('.oa-ask-log');
@@ -38,10 +38,6 @@ export function wireAskFloat(host) {
   const input = box.querySelector('.oa-ask-input');
   const send = box.querySelector('.oa-ask-send');
   const reset = box.querySelector('.oa-ask-reset');
-  const nameInput = box.querySelector('.oa-ask-name');
-  nameInput.value = loadName();
-  const onName = () => saveName(nameInput.value);
-  nameInput.addEventListener('change', onName);
 
   let history = [];
   let token = 0;
@@ -71,7 +67,7 @@ export function wireAskFloat(host) {
       const res = await requestFloatAnswer({
         // The server writes its own field note from the dataset, so the
         // page's copy isn't sent.
-        data: { wmo: selectedFloatId.value, question: q, history, session: sessionTag(), name: nameInput.value.trim() },
+        data: { wmo: selectedFloatId.value, question: q, history, session: sessionTag(), name: loadName() },
       });
       if (myToken !== token) return;
       pending.classList.remove('oa-ask-pending');
@@ -130,34 +126,6 @@ export function wireAskFloat(host) {
     chips.removeEventListener('click', onChip);
     reset.removeEventListener('click', onReset);
     form.removeEventListener('submit', onSubmit);
-    nameInput.removeEventListener('change', onName);
     box.remove();
   };
-}
-
-
-// A tag for this visit (kept until the tab closes), e.g. "blue-otter-42",
-// so saved questions from one visit can be grouped. Not linked to anything.
-const WORDS_A = ['blue', 'deep', 'salty', 'calm', 'cold', 'warm', 'quiet', 'bright', 'misty', 'tidal'];
-const WORDS_B = ['otter', 'kelp', 'squid', 'gull', 'reef', 'whale', 'shell', 'crab', 'wave', 'seal'];
-function sessionTag() {
-  try {
-    let tag = sessionStorage.getItem('oa-session');
-    if (!tag) {
-      const r = (n) => Math.floor(Math.random() * n);
-      tag = `${WORDS_A[r(10)]}-${WORDS_B[r(10)]}-${String(r(100)).padStart(2, '0')}`;
-      sessionStorage.setItem('oa-session', tag);
-    }
-    return tag;
-  } catch {
-    return null;
-  }
-}
-
-// The optional name is remembered on this device only.
-function loadName() {
-  try { return localStorage.getItem('oa-name') || ''; } catch { return ''; }
-}
-function saveName(name) {
-  try { name.trim() ? localStorage.setItem('oa-name', name.trim()) : localStorage.removeItem('oa-name'); } catch { /* storage off */ }
 }

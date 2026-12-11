@@ -811,10 +811,23 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 .oa-live[data-state="down"] .oa-live-dot { background: #d08a2e; }
 @keyframes oa-live-pulse { 50% { box-shadow: 0 0 0 4px rgba(47, 158, 110, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .oa-live-dot { animation: none !important; } }
-/* Optional name under the ask box. */
-.oa-ask-who { display: block; margin-top: 8px; font-size: 12px; opacity: 0.7; }
-.oa-ask-name { font: inherit; font-size: 12px; color: var(--oa-ink); background: transparent; border: 0; border-bottom: 1px solid rgba(18, 60, 58, 0.3); padding: 2px 4px; width: 14ch; margin-left: 6px; }
-.oa-ask-name:focus { outline: none; border-bottom-color: var(--oa-ink); }
+/* Profile button, top-right corner (like a video-call app's avatar). It sits
+   above the top bar and at its right end when the bar is showing. */
+nav.oa-topnav { padding-right: 70px; }
+.oa-profile { position: fixed; top: 10px; right: 18px; z-index: 95; }
+.oa-profile-btn { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+  background: var(--oa-ink); color: var(--oa-paper); font: 400 17px 'Fraunces', Georgia, serif; box-shadow: 0 1px 4px rgba(18, 60, 58, 0.25); }
+.oa-profile-btn:hover, .oa-profile-btn[aria-expanded="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--oa-accent) 45%, transparent); }
+.oa-profile-card { position: absolute; top: 44px; right: 0; width: 250px; padding: 14px 16px; background: #fff; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--oa-ink) 14%, transparent); box-shadow: 0 8px 28px rgba(18, 60, 58, 0.14); color: var(--oa-ink); }
+.oa-profile-label { display: block; font-size: 13px; margin-bottom: 6px; }
+.oa-profile-label span { opacity: 0.55; }
+.oa-profile-name { box-sizing: border-box; width: 100%; font: inherit; font-size: 14px; color: var(--oa-ink); padding: 7px 10px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--oa-ink) 22%, transparent); background: transparent; }
+.oa-profile-name:focus { outline: none; border-color: var(--oa-ink); }
+.oa-profile-tag { margin: 12px 0 4px; font-size: 12px; }
+.oa-profile-tag code { font-size: 12px; }
+.oa-profile-note { margin: 0; font-size: 11px; opacity: 0.6; }
 
 /* Hero with the Calypso portrait as a frontispiece */
 .oa-hero-grid.oa-hero-inner { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); gap: 64px; align-items: center; }
