@@ -27,7 +27,6 @@ export function wireAskFloat(host) {
     <form class="oa-ask-form">
       <input class="oa-ask-input" name="q" maxlength="400" autocomplete="off"
         placeholder="Why is the surface so warm here?" aria-label="Ask a question about this float" />
-      <button class="oa-ask-mic" type="button" hidden aria-label="Ask by voice" title="Ask by voice"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button class="oa-ask-send" type="submit">Ask</button>
     </form>
     <label class="oa-ask-who">Your name (optional) <input class="oa-ask-name" maxlength="40" autocomplete="given-name" /></label>
@@ -43,7 +42,6 @@ export function wireAskFloat(host) {
   nameInput.value = loadName();
   const onName = () => saveName(nameInput.value);
   nameInput.addEventListener('change', onName);
-  const stopMic = wireMic(box.querySelector('.oa-ask-mic'), input, (q) => ask(q));
 
   let history = [];
   let token = 0;
@@ -129,7 +127,6 @@ export function wireAskFloat(host) {
 
   return () => {
     stop();
-    stopMic();
     chips.removeEventListener('click', onChip);
     reset.removeEventListener('click', onReset);
     form.removeEventListener('submit', onSubmit);
@@ -138,31 +135,6 @@ export function wireAskFloat(host) {
   };
 }
 
-// Ask by voice, with the browser's own speech recognition (Chrome, Edge,
-// Safari). The button stays hidden where it isn't supported. What was
-// heard goes into the box and is sent.
-function wireMic(button, input, onDone) {
-  const Rec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-  if (!button || !Rec) return () => {};
-  button.hidden = false;
-  let rec = null;
-  const stop = () => { rec?.abort(); rec = null; button.classList.remove('is-listening'); };
-  button.addEventListener('click', () => {
-    if (rec) { stop(); return; }
-    rec = new Rec();
-    rec.lang = 'en-US';
-    rec.interimResults = true;
-    rec.onresult = (e) => {
-      const r = e.results[e.results.length - 1];
-      input.value = r[0].transcript;
-      if (r.isFinal) { const q = input.value; stop(); onDone(q); }
-    };
-    rec.onerror = rec.onend = () => stop();
-    button.classList.add('is-listening');
-    rec.start();
-  });
-  return stop;
-}
 
 // A tag for this visit (kept until the tab closes), e.g. "blue-otter-42",
 // so saved questions from one visit can be grouped. Not linked to anything.

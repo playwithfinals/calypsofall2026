@@ -6,8 +6,6 @@ import { createInfoPanel } from './render/panel.js';
 import { loadArgoFloats, getDatasetMeta } from './data/index.js';
 import { wireThresholdNav } from './site/threshold.js';
 import { wireFullscreen, onFullscreenChange } from './site/fullscreen.js';
-import { wireSessionObserver } from './notes/sessionObserver.js';
-import { wireScrollReveal } from './site/scrollReveal.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
 import { selectedFloatId } from './state/store.js';
 import { wireAskFloat } from './site/askFloat.js';
@@ -26,7 +24,6 @@ export function bootCalypso() {
     if (host) { host.appendChild(el); appended.push(el); }
   };
 
-  wireScrollReveal();
   disposers.push(wireListen());
 
   // Two Argo Program videos. Nothing loads from YouTube until clicked.
@@ -96,7 +93,6 @@ export function bootCalypso() {
   disposers.push(wireCycleAnim(document.getElementById('oa-cycle-anim')));
   const offPanelFs = onFullscreenChange(placePanel);
   disposers.push(offPanelFs);
-  disposers.push(wireSessionObserver(floats));
 
 
   // Debounced: resize events fire many times and a rebuild is ~270 elements.

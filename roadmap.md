@@ -41,8 +41,9 @@
 - [x] Float data refreshes itself weekly (GitHub Action, server picker on "Run workflow")
 - [x] "Ask this float" uses each float's latest readings, fetched live from ERDDAP (cached an hour, snapshot fallback)
 - [x] AI instructions know the project and authors, stay short and grounded, output capped to save credits
-- [x] Nicer read-aloud voice, ask by voice (mic button)
+- [x] Nicer read-aloud voice
 - [x] Live status line under the map (Argo server connected or not, snapshot date)
 - [x] Visit tag + optional name saved with each question (needs two columns added in Lovable)
+- [x] Trimmed: no mic button, no AI float notes (rules only), no scroll fade-in, removed an unused session remark
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)

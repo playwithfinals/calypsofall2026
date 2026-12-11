@@ -3,9 +3,11 @@ import { streamText } from "ai";
 import { createLovableAiGatewayRunIdFetch } from "./run-id.server";
 import { loadArgoFloats } from "../data/index.js";
 import { generateFieldNote } from "../notes/fieldNotes.js";
-import { LOVABLE_AI_GATEWAY as GATEWAY, LOVABLE_AI_MODEL as MODEL } from "../lovableAi.server";
 import { stripEmDashes, type AskInput } from "./askValidation";
 import { getLatestFloat } from "./liveFloat.server";
+
+const GATEWAY = "https://ai.gateway.lovable.dev/v1";
+const MODEL = "openai/gpt-6-astra";
 
 export type AskResult = { answer: string } | { error: string };
 

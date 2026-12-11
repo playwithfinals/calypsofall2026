@@ -37,20 +37,21 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 | Feature | Without any setup | What turns on the extra |
 |---|---|---|
 | Map, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
-| Note under each float | ✅ written by simple built-in rules | written by Lovable AI on the hosted site |
+| Note under each float | ✅ written by simple built-in rules | nothing needed |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
 | Live status under the map | ✅ works | nothing needed |
-| Listen / ask by voice | ✅ uses the browser's own voices | nothing needed |
+| Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
 
-The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the site
-never needs to reach the Argo servers while it runs.
+The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the map
+works even when the Argo servers are down.
 
 ### About the AI
 
-All AI runs through Lovable's AI gateway, using the `LOVABLE_API_KEY` that Lovable provides
-to the hosted site. A copy on your own computer has no key, so the notes come from a
-small, readable rule set (`src/calypso/notes/fieldNotes.js`) and the page labels them
-"Written by simple rules". The model only ever receives one float's own numbers from the bundled data.
+"Ask this float" is the one AI feature. It runs through Lovable's AI gateway, using the
+`LOVABLE_API_KEY` that Lovable provides to the hosted site, so a copy on your own computer
+shows "isn't set up on this copy". The model only receives the asked-about float's own
+numbers. The note under each float is written by a small, readable rule set
+(`src/calypso/notes/fieldNotes.js`), no AI.
 
 ---
 
@@ -103,17 +104,17 @@ machines, so run it from a home or university network.
 | `src/calypso/ask/` | "Ask this float": the server builds the prompt only from the bundled data |
 | `src/calypso/data/` | The float data snapshot and how the page reads it |
 | `pipeline/` | The Python script that makes a new data snapshot (run weekly by GitHub Actions) |
-| `src/calypso/__tests__/` | Tests, including security checks on the AI endpoints |
+| `src/calypso/__tests__/` | Tests, including security checks on the AI endpoint |
 
-**Model used** (for reproducibility): "Ask this float" and the float notes both use
-`openai/gpt-6-astra` through Lovable's AI gateway (set in `src/calypso/lovableAi.server.ts`).
+**Model used** (for reproducibility): "Ask this float" uses `openai/gpt-6-astra` through
+Lovable's AI gateway (set in `src/calypso/ask/askFloat.server.ts`).
 
 ---
 
 ## Hosting
 
 The public site is hosted on [Lovable](https://lovable.dev), which runs the page and the two
-small server functions (float notes, "Ask this float") and stores asked questions. Questions
+server functions ("Ask this float" and the status check) and stores asked questions. Questions
 and answers are saved for this research project without names or personal details and are
 not shown to other visitors.
 

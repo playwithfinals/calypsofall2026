@@ -1,7 +1,7 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { theme, tempColor } from '../theme.js';
-import { getFieldNote } from '../notes/fieldNoteSource.js';
+import { generateFieldNote } from '../notes/fieldNotes.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
 import { getDatasetMeta, snapshotDate } from '../data/index.js';
 import { temperatureDepthChart, temperatureSalinityChart } from '../site/profileCharts.js';
@@ -27,13 +27,10 @@ export function createInfoPanel(container, floats) {
   });
 
   let typeTimer = null;
-  let selectionToken = 0; // bumped on each selection so a late note is ignored
 
   return effect(() => {
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
     clearInterval(typeTimer);
-    selectionToken++;
-    const myToken = selectionToken;
 
     if (!float) {
       panel.hidden = true;
@@ -69,22 +66,14 @@ export function createInfoPanel(container, floats) {
       <div class="oa-panel-chart-label">Temperature vs salinity <span class="oa-panel-chart-note">psu: about grams of salt per kg of water</span></div>
       ${temperatureSalinityChart(float.depthProfile)}
       <div class="oa-field-note" id="oa-field-note">\u2026</div>
-      <div class="oa-note-source" id="oa-note-source"></div>
+      <div class="oa-note-source">Written by simple rules from this float\u2019s own numbers</div>
     `;
 
 
     drawInLines(panel);
 
-    getFieldNote(float).then(({ text, source }) => {
-      if (myToken !== selectionToken) return; // a different float is selected now
-      const noteEl = panel.querySelector('#oa-field-note');
-      if (noteEl) typeTimer = typewrite(noteEl, text);
-      const sourceEl = panel.querySelector('#oa-note-source');
-      if (sourceEl) {
-        sourceEl.textContent = source === 'live' ? 'Written by AI' : 'Written by simple rules';
-        sourceEl.title = 'Uses only this float\u2019s own numbers.';
-      }
-    });
+    const noteEl = panel.querySelector('#oa-field-note');
+    if (noteEl) typeTimer = typewrite(noteEl, generateFieldNote(float));
   });
 }
 

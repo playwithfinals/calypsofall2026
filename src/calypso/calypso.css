@@ -270,9 +270,6 @@ code {
   margin-top: 6px;
   font-size: 10px;
   opacity: 0.5;
-  cursor: help;
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
 }
 
 /* Depth slider, top left of the map. */
@@ -368,17 +365,6 @@ code {
   to { transform: scale(1); }
 }
 
-/* Sections fade in once on first scroll (site/scrollReveal.js). */
-.oa-reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 600ms ease, transform 600ms ease;
-}
-
-.oa-reveal.oa-revealed {
-  opacity: 1;
-  transform: translateY(0);
-}
 
 /* Shown while the coastlines load. */
 .oa-loading {
@@ -829,12 +815,6 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 .oa-ask-who { display: block; margin-top: 8px; font-size: 12px; opacity: 0.7; }
 .oa-ask-name { font: inherit; font-size: 12px; color: var(--oa-ink); background: transparent; border: 0; border-bottom: 1px solid rgba(18, 60, 58, 0.3); padding: 2px 4px; width: 14ch; margin-left: 6px; }
 .oa-ask-name:focus { outline: none; border-bottom-color: var(--oa-ink); }
-/* Ask by voice: a small round button that pulses while listening. */
-.oa-ask-mic { border: 1px solid rgba(18, 60, 58, 0.25); background: transparent; border-radius: 999px; width: 40px; flex: none; cursor: pointer; color: var(--oa-ink); display: inline-grid; place-items: center; }
-.oa-ask-mic:hover { border-color: var(--oa-ink); }
-.oa-ask-mic.is-listening { border-color: var(--oa-ink); animation: oa-mic-pulse 1.2s ease-in-out infinite; }
-@keyframes oa-mic-pulse { 50% { box-shadow: 0 0 0 6px rgba(18, 60, 58, 0.12); } }
-@media (prefers-reduced-motion: reduce) { .oa-ask-mic.is-listening { animation: none; background: rgba(18, 60, 58, 0.08); } }
 
 /* Hero with the Calypso portrait as a frontispiece */
 .oa-hero-grid.oa-hero-inner { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); gap: 64px; align-items: center; }
