@@ -819,12 +819,6 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 .oa-live-select:focus-visible, .oa-live-update:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 2px; }
 .oa-live-update { font-size: 12px; padding: 5px 14px; }
 .oa-live-update:disabled { opacity: 0.5; cursor: progress; }
-.oa-chart { width: min(960px, 94vw); }
-.oa-chart-img { display: block; width: 100%; height: auto; border-radius: 6px; background: #fff; }
-.oa-chart-missing { margin: 24px 0; opacity: 0.7; }
-.oa-chart-link { display: block; cursor: zoom-in; }
-.oa-chart-tap { display: none; margin: 8px 0 0; font-size: 12px; opacity: 0.6; }
-@media (max-width: 640px) { .oa-chart-tap { display: block; } }
 @keyframes oa-live-pulse { 50% { box-shadow: 0 0 0 4px rgba(47, 158, 110, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .oa-live-dot { animation: none !important; } }
 /* Profile button, top-right corner (like a video-call app's avatar). It sits
@@ -1264,11 +1258,15 @@ img { max-width: 100%; height: auto; }
 /* Added Nov 2026: profile charts with axes, and the drift replay map. */
 .oa-inspector .oa-panel svg.oa-pc { max-height: none; }
 .oa-pc { overflow: visible; }
-.oa-pc-grid { stroke: var(--oa-ink); stroke-width: 0.5; opacity: 0.1; }
-
-.oa-pc-tick { font-size: 9.5px; fill: var(--oa-ink); opacity: 0.65; font-variant-numeric: tabular-nums; }
-.oa-pc-axlabel { font-size: 10px; fill: var(--oa-ink); opacity: 0.8; }
-.oa-pc-line { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+/* Float log charts in the default style of plotting tools: white panel,
+   black frame, light grey grid, system font, one plain line. */
+.oa-pc-bg { fill: #fff; }
+.oa-pc-grid { stroke: #d9d9d9; stroke-width: 0.6; }
+.oa-pc-frame { fill: none; stroke: #000; stroke-width: 0.8; }
+.oa-pc-line { fill: none; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.oa-pc-tick, .oa-pc-axlabel { font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; fill: #000; }
+.oa-pc-tick { font-size: 9px; font-variant-numeric: tabular-nums; }
+.oa-pc-axlabel { font-size: 10px; }
 
 .oa-dr { overflow: visible; background: transparent !important; }
 .oa-dr-sea { fill: color-mix(in srgb, var(--oa-water) 45%, var(--oa-paper)); }
@@ -1489,10 +1487,6 @@ img { max-width: 100%; height: auto; }
 .oa-stats dd, .oa-stats dd .oa-how { color: var(--oa-ink); }
 @media (prefers-reduced-motion: reduce) { .oa-how { transition: none; } }
 
-/* Float log charts, plain: one ink line, simple axes, labelled ends. */
-.oa-pc-line { fill: none; stroke: var(--oa-ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.oa-pc-endmark { fill: var(--oa-ink); }
-.oa-pc-tag { font-size: 9.5px; fill: var(--oa-ink); opacity: 0.75; }
 
 /* "Ask this float": the suggestions are one quiet line of example
    questions you can click, not bubbles. */
@@ -1600,15 +1594,6 @@ img { max-width: 100%; height: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .float-marker.is-selected .oa-float-dot { animation: none; scale: 1.4; } }
 
-/* Float log charts in the same style as the drift replay: a framed plot
-   on a light sea tint, dashed grid, ink line, hollow dot at the surface,
-   small filled dot at the deepest reading, logbook-style titles. */
-.oa-pc-bg { fill: color-mix(in srgb, var(--oa-water) 30%, var(--oa-paper)); }
-.oa-pc-frame { fill: none; stroke: color-mix(in srgb, var(--oa-ink) 30%, transparent); stroke-width: 1; }
-.oa-pc-grid { stroke: var(--oa-ink); stroke-width: 0.5; stroke-dasharray: 2 3; opacity: 0.22; }
-.oa-pc-line { stroke: var(--oa-ink); stroke-width: 1.6; }
-.oa-pc-start { fill: var(--oa-paper); stroke: var(--oa-ink); stroke-width: 1.4; }
-.oa-pc-endmark { fill: var(--oa-ink); }
 .oa-panel-chart-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
 .oa-panel-chart-note { margin-left: 6px; letter-spacing: 0; text-transform: none; }
 
@@ -1657,10 +1642,6 @@ html, body { font-size: 18px; }
 .oa-ride-title { font-style: normal; font-variation-settings: 'opsz' 96, 'SOFT' 50; }
 .oa-ride-note { font-family: 'Commissioner', ui-sans-serif, system-ui, sans-serif; font-style: normal; font-size: 16px; }
 
-/* Float charts: white plot, light solid grid, like official Argo monitoring plots. */
-.oa-pc-bg { fill: #fff; }
-.oa-pc-grid { stroke: #000; stroke-width: 0.5; stroke-dasharray: none; opacity: 0.1; }
-.oa-pc-frame { stroke: color-mix(in srgb, var(--oa-ink) 45%, transparent); }
 
 /* Footer waves at the very bottom, under the names. */
 .oa-footer { padding: 48px 24px 0; }

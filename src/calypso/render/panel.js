@@ -1,10 +1,10 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId, dataVersion } from '../state/store.js';
-import { theme, tempColor } from '../theme.js';
+import { theme } from '../theme.js';
 import { generateFieldNote } from '../notes/fieldNotes.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
 import { getDatasetMeta, snapshotDate } from '../data/index.js';
-import { temperatureDepthChart, temperatureSalinityChart } from '../site/profileCharts.js';
+import { temperatureChart, salinityChart } from '../site/profileCharts.js';
 
 // float.time goes into innerHTML below, so escape it to be safe.
 function escapeHtml(str) {
@@ -62,10 +62,10 @@ export function createInfoPanel(container, floats) {
       <div class="oa-panel-row">Deepest reading: <button type="button" class="oa-how" data-how="depth" aria-haspopup="dialog" aria-expanded="false">${depth} dbar</button> <span class="oa-panel-aside">(about ${depth} m)</span></div>
       <div class="oa-panel-row">Measured on: <button type="button" class="oa-how" data-how="time" aria-haspopup="dialog" aria-expanded="false">${dayText}</button></div>
       ${statusLine}
-      <div class="oa-panel-chart-label">Temperature by pressure</div>
-      ${temperatureDepthChart(float.depthProfile, tempColor(float.surfaceTempC))}
-      <div class="oa-panel-chart-label">Temperature vs salinity <span class="oa-panel-chart-note">psu: about grams of salt per kg of water</span></div>
-      ${temperatureSalinityChart(float.depthProfile)}
+      <div class="oa-panel-chart-label">Temperature</div>
+      ${temperatureChart(float.depthProfile)}
+      <div class="oa-panel-chart-label">Salinity <span class="oa-panel-chart-note">PSU: about grams of salt per kg of water</span></div>
+      ${salinityChart(float.depthProfile)}
       <div class="oa-field-note" id="oa-field-note">\u2026</div>
       <div class="oa-note-source">Written by simple rules from this float\u2019s own numbers</div>
     `;

@@ -1,8 +1,7 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId, dataVersion } from '../state/store.js';
-import { getDatasetMeta, loadArgoFloats } from '../data/index.js';
+import { getDatasetMeta } from '../data/index.js';
 import { openRideDown } from './rideDown.js';
-import { openFullChart } from './fullChart.js';
 
 // Where the data comes from:
 // 1. "All sources" on the data line lists every server the script can
@@ -84,8 +83,6 @@ export function wireSources(floats, inspector) {
   const disposers = [];
   const meta = getDatasetMeta();
   const used = SERVERS.find((s) => s.source === meta.source);
-  // Snapshot profile times, for the full chart's caption.
-  const snapTimes = new Map(loadArgoFloats().map((f) => [f.wmo, f.time]));
 
   // 1. "All sources" at the end of the data line: opens the server list
   //    right underneath, and closes it again. Nothing floats over the page.
@@ -130,12 +127,6 @@ export function wireSources(floats, inspector) {
       ride.textContent = 'Ride it down ↓';
       ride.addEventListener('click', () => openRideDown(f));
 
-      const chart = document.createElement('button');
-      chart.type = 'button';
-      chart.className = 'oa-pill oa-src-ride';
-      chart.textContent = 'Full chart';
-      chart.addEventListener('click', () => openFullChart(f, snapTimes.get(f.wmo)));
-
       const line = document.createElement('p');
       line.className = 'oa-src-line';
       line.append(f.liveServer ? `Source: ${f.liveServer}, live` : `Source: ${used ? used.name : meta.source}`);
@@ -148,7 +139,7 @@ export function wireSources(floats, inspector) {
       if (f.dac) links.push(ext(`https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/`, 'Data files'));
       links.push(ext(`https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`, 'Fleet page'));
       links.forEach((a, i) => { if (i) line.append(' · '); line.append(a); });
-      row.append(ride, chart, line);
+      row.append(ride, line);
     }));
   }
 

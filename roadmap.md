@@ -49,6 +49,6 @@
 - [x] Accuracy: live answers use QC-checked adjusted values; float chart axis says pressure (dbar); Fig. 1 curves are a real float's profile
 - [x] Server bar under the map: pick ERDDAP, GDAC, the S3 mirror or the weekly snapshot; "Update" reloads every float live from it (own NetCDF reader for GDAC files)
 - [x] Two Arctic floats (Fram Strait / Nansen Basin), 20 floats in all
-- [x] Per-float matplotlib chart in the float log: Θ, S_A and σ₀ against pressure, with mixed-layer depth (de Boyer Montégut et al. 2004)
+- [x] Float log charts: temperature and salinity against pressure, plain default style, fishualize blue tang palette
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)

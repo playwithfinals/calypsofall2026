@@ -40,7 +40,6 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 | Note under each float | ✅ written by simple built-in rules | nothing needed |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
 | Server bar under the map: pick ERDDAP, GDAC, S3 mirror or the weekly snapshot, press Update, and every float reloads live | ✅ works | nothing needed |
-| Per-float matplotlib chart ("Full chart" in the float log: Θ, S_A, σ₀ vs pressure, mixed-layer depth) | ✅ works | redrawn weekly |
 | Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the map
