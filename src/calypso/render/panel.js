@@ -78,6 +78,7 @@ export function createInfoPanel(container, floats) {
       ${temperatureDepthChart(float.depthProfile, tempColor(float.surfaceTempC))}
       <div class="oa-panel-chart-label">Temperature vs salinity <span class="oa-panel-chart-note">psu: about grams of salt per kg of water</span></div>
       ${temperatureSalinityChart(float.depthProfile)}
+      <div class="oa-panel-chart-label">Notes from the deep</div>
       <div class="oa-field-note" id="oa-field-note">\u2026</div>
       <div class="oa-note-source" id="oa-note-source"></div>
     `;
@@ -91,10 +92,12 @@ export function createInfoPanel(container, floats) {
       if (noteEl) typeTimer = typewrite(noteEl, text);
       const sourceEl = panel.querySelector('#oa-note-source');
       if (sourceEl) {
-        sourceEl.textContent = source === 'live' ? 'Written by a language model' : 'Written by simple rules';
+        sourceEl.textContent = source === 'live'
+          ? 'Written by AI from this float\u2019s own numbers'
+          : 'Written by simple rules from this float\u2019s own numbers';
         sourceEl.title = source === 'live'
-          ? 'This note was written by a real model call, from this float\u2019s real numbers.'
-          : 'This note was written by a small local rule set, from this float\u2019s real numbers \u2014 no live model call.';
+          ? 'Lovable AI wrote this from this float\u2019s real readings, nothing else.'
+          : 'A small built-in rule set wrote this from this float\u2019s real readings, with no AI call.';
       }
     });
   });

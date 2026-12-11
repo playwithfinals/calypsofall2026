@@ -37,7 +37,7 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 | Feature | Without any setup | What turns on the extra |
 |---|---|---|
 | Map, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
-| Field note under each float | ✅ written by simple built-in rules | written by Lovable AI on the hosted site |
+| "Notes from the deep" under each float | ✅ written by simple built-in rules | written by Lovable AI on the hosted site |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI) |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the site
@@ -46,9 +46,9 @@ never needs to reach the Argo servers while it runs.
 ### About the AI
 
 All AI runs through Lovable's AI gateway, using the `LOVABLE_API_KEY` that Lovable provides
-to the hosted site. A copy on your own computer has no key, so field notes come from a small,
-readable rule set (`src/calypso/notes/fieldNotes.js`) and the page labels them "Written by
-simple rules". The model only ever receives one float's own numbers from the bundled data.
+to the hosted site. A copy on your own computer has no key, so "Notes from the deep" come from a
+small, readable rule set (`src/calypso/notes/fieldNotes.js`) and the page labels them
+"Written by simple rules". The model only ever receives one float's own numbers from the bundled data.
 
 ---
 
@@ -103,7 +103,7 @@ machines, so run it from a home or university network.
 | `pipeline/` | The Python script that makes a new data snapshot (run weekly by GitHub Actions) |
 | `src/calypso/__tests__/` | Tests, including security checks on the AI endpoints |
 
-**Model used** (for reproducibility): "Ask this float" and the field notes both use
+**Model used** (for reproducibility): "Ask this float" and "Notes from the deep" both use
 `openai/gpt-6-astra` through Lovable's AI gateway (set in `src/calypso/lovableAi.server.ts`).
 
 ---
@@ -111,7 +111,7 @@ machines, so run it from a home or university network.
 ## Hosting
 
 The public site is hosted on [Lovable](https://lovable.dev), which runs the page and the two
-small server functions (field notes, "Ask this float") and stores asked questions. Questions
+small server functions ("Notes from the deep", "Ask this float") and stores asked questions. Questions
 and answers are saved for this research project without names or personal details and are
 not shown to other visitors.
 
