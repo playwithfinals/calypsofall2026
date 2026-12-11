@@ -34,8 +34,10 @@
 - [x] In Lovable: remove the public read policy on community_questions
 - [ ] Tag a GitHub release and archive it on Zenodo (free DOI to cite in the paper)
 - [ ] Grounding evaluation: ~100 questions over the 18 floats, with vs without float data, score numbers against the dataset
-- [ ] Updated report (authors, Lovable hosting + optional AI incl. AWS Lambda, removed tour/sound, new figures)
+- [ ] Updated report (authors, Lovable hosting + Lovable AI, weekly data refresh, removed tour/sound, new figures)
 - [x] Research paper (final IEEE PDF in public/)
 - [x] Data fingerprint shown as a short 8-character check code (plain words, full SHA-256 on hover)
+- [x] Everything on Lovable: field notes moved to Lovable AI, AWS Lambda and Anthropic leftovers removed
+- [x] Float data refreshes itself weekly (GitHub Action, server picker on "Run workflow")
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)

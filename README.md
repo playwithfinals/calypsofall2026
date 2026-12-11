@@ -37,32 +37,18 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 | Feature | Without any setup | What turns on the extra |
 |---|---|---|
 | Map, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
-| Field note under each float | ✅ written by simple built-in rules | an `ANTHROPIC_API_KEY` (optional, see below) |
-| "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable's AI gateway) |
+| Field note under each float | ✅ written by simple built-in rules | written by Lovable AI on the hosted site |
+| "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI) |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the site
 never needs to reach the Argo servers while it runs.
 
-### Optional: AI-written field notes
+### About the AI
 
-The AI layer is optional everywhere: without it, notes come from a small, readable rule set
-(`src/calypso/notes/fieldNotes.js`) and the page labels them "Written by simple rules".
-To try AI notes locally, set a key before starting:
-
-```bash
-# macOS / Linux
-ANTHROPIC_API_KEY=your-key bun run dev
-```
-
-```powershell
-# Windows PowerShell
-$env:ANTHROPIC_API_KEY = "your-key"; bun run dev
-```
-
-The model only ever receives one float's own numbers (ID, near-surface temperature, deepest
-reading, date). Here it runs as a server function (`src/calypso/fieldNote.functions.ts`); the
-project report describes the same optional backend deployed as an AWS Lambda function calling
-the same API.
+All AI runs through Lovable's AI gateway, using the `LOVABLE_API_KEY` that Lovable provides
+to the hosted site. A copy on your own computer has no key, so field notes come from a small,
+readable rule set (`src/calypso/notes/fieldNotes.js`) and the page labels them "Written by
+simple rules". The model only ever receives one float's own numbers from the bundled data.
 
 ---
 
@@ -71,15 +57,20 @@ the same API.
 ```bash
 node eval/context_eval.mjs --json   # context evaluation (writes eval/results.json)
 node eval/model_eval.mjs --provider dry   # model-answer evaluation pipeline test (no key)
-# with a key: --provider lovable | anthropic | openai  (see the top of eval/model_eval.mjs)
+# with LOVABLE_API_KEY set: --provider lovable  (see the top of eval/model_eval.mjs)
 bun run test      # run the test suite (Vitest)
 bun run build     # production build
 ```
 
-### Refresh the float data (optional)
+### The float data updates itself
 
-The data is a snapshot; float ages on the page are measured from the snapshot date, so the
-site stays correct without refreshing. To take a new snapshot you need **Python 3.12**
+Every Monday a GitHub Action (`.github/workflows/refresh-data.yml`) takes a new snapshot
+from the live Argo servers and commits it to `main`, which syncs to Lovable. It only commits
+when a live server answered, the data's check code verifies, and the tests and build pass;
+otherwise the site keeps its current data. To refresh now, or to pick a different server
+when one is down: GitHub → **Actions** → **Refresh float data** → **Run workflow**.
+
+To take a snapshot by hand instead you need **Python 3.12**
 (argopy's dependencies don't all support newer Python yet).
 
 ```bash
@@ -88,6 +79,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python build_dataset.py            # rewrites src/calypso/data/argo_sample.json
+                                   # --source erddap|s3|gdac picks one server
 python fingerprint.py              # checks the data still matches its check code
 ```
 
@@ -108,11 +100,11 @@ machines, so run it from a home or university network.
 | `src/calypso/notes/` | Field-note rules and float status (on schedule, overdue, gone quiet) |
 | `src/calypso/ask/` | "Ask this float": the server builds the prompt only from the bundled data |
 | `src/calypso/data/` | The float data snapshot and how the page reads it |
-| `pipeline/` | The offline Python script that makes a new data snapshot |
+| `pipeline/` | The Python script that makes a new data snapshot (run weekly by GitHub Actions) |
 | `src/calypso/__tests__/` | Tests, including security checks on the AI endpoints |
 
-**Models used** (for reproducibility): "Ask this float" uses `openai/gpt-6-astra` through
-Lovable's AI gateway; optional field notes use Anthropic `claude-haiku-4-5-20251001`.
+**Model used** (for reproducibility): "Ask this float" and the field notes both use
+`openai/gpt-6-astra` through Lovable's AI gateway (set in `src/calypso/lovableAi.server.ts`).
 
 ---
 

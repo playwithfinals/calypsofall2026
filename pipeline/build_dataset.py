@@ -11,11 +11,23 @@ WHAT THIS FILE DOES, IN ORDER:
   2. If every retry fails, fall back to a small bundled reference
      sample -- real data, just a fixed 12-float set instead of a
      live pull. This keeps the app working even with no internet.
-  3. Write whichever result we got to src/data/argo_sample.json, in
-     the exact same shape either way, so the frontend never needs to
+  3. Write whichever result we got to src/calypso/data/argo_sample.json,
+     in the exact same shape either way, so the frontend never needs to
      know or care which path ran.
+
+USAGE:
+  python build_dataset.py                       try every server in order
+  python build_dataset.py --source s3           use one server only
+                                                (erddap | s3 | gdac | auto)
+  python build_dataset.py --no-fallback         if no live server answers,
+                                                exit 1 and leave the data file
+                                                untouched (used by the weekly
+                                                GitHub Action, so it never
+                                                publishes the old sample)
 """
+import argparse
 import csv
+import sys
 import io
 import time
 import json
@@ -270,7 +282,7 @@ GDAC_DIRECT_WMOS = [1902111, 1902649, 1901929, 1902468, 1901762, 1902808]
 
 
 def fetch_live_gdac_direct():
-    """Second live attempt: the plain GDAC https file server, instead
+    """Third live attempt: the plain GDAC https file server, instead
     of the ERDDAP query API. Different endpoint, different protocol --
     genuinely not just a retry of the same request. Raises on failure,
     same contract as fetch_live().
@@ -299,7 +311,7 @@ def fetch_live_gdac_direct():
 
 
 def fetch_live_gdac_s3():
-    """Third live attempt: the official public Argo GDAC mirror on AWS
+    """Second live attempt: the official public Argo GDAC mirror on AWS
     S3 (s3://argo-gdac-sandbox/pub), documented on the official Argo
     data access page (argodatamgt.org/DataAccess.html) and readable
     with no credentials (--no-sign-request). This is genuinely
@@ -404,24 +416,40 @@ def _attach_dac(floats):
 # ENTRY POINT
 # ---------------------------------------------------------------------------
 
-def main():
-    try:
-        floats = fetch_live()
-        source = "live ERDDAP"
-    except Exception as e:
-        print(f"  ERDDAP gave up after {RETRY_ATTEMPTS} attempts \u2014 {type(e).__name__}: {e}")
+# The live servers, in the order "auto" tries them. Each label is what
+# ends up in the data file's "source" field (the site's Sources box
+# reads it).
+LIVE_SERVERS = {
+    "erddap": ("live ERDDAP", fetch_live),
+    "s3": ("live GDAC (S3)", fetch_live_gdac_s3),
+    "gdac": ("live GDAC (https direct)", fetch_live_gdac_direct),
+}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Take a new snapshot of real Argo floats.")
+    parser.add_argument("--source", choices=["auto", *LIVE_SERVERS], default="auto",
+                        help="which server to use (auto tries erddap, s3, gdac in order)")
+    parser.add_argument("--no-fallback", action="store_true",
+                        help="never use the old bundled sample; exit 1 instead")
+    args = parser.parse_args(argv)
+
+    order = list(LIVE_SERVERS) if args.source == "auto" else [args.source]
+    floats, source = None, None
+    for key in order:
+        label, fetch = LIVE_SERVERS[key]
         try:
-            floats = fetch_live_gdac_s3()
-            source = "live GDAC (S3)"
-        except Exception as e2:
-            print(f"  S3 GDAC also failed \u2014 {type(e2).__name__}: {e2}")
-            try:
-                floats = fetch_live_gdac_direct()
-                source = "live GDAC (https direct)"
-            except Exception as e3:
-                print(f"  direct GDAC also failed \u2014 {type(e3).__name__}: {e3}")
-                floats = fetch_fallback()
-                source = "bundled reference sample"
+            floats, source = fetch(), label
+            break
+        except Exception as e:
+            print(f"  {label} failed \u2014 {type(e).__name__}: {e}")
+
+    if floats is None:
+        if args.no_fallback:
+            print("\nno live server answered; data file left unchanged")
+            return 1
+        floats = fetch_fallback()
+        source = "bundled reference sample"
 
     _attach_dac(floats)
 
@@ -435,7 +463,8 @@ def main():
         "floats": floats,
     }, indent=2))
     print(f"\nwrote {len(floats)} real profiles from {source} -> {OUT_PATH}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
