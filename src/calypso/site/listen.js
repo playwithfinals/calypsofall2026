@@ -1,5 +1,5 @@
-// Talkback: adds a small "listen" button to field notes and float
-// answers, read aloud with the browser's own speech voice.
+// Adds a "Listen" button to float notes and answers, read aloud with the
+// browser's built-in voices (free, nothing to download).
 const TARGETS = '.oa-field-note, .oa-ask-assistant:not(.oa-ask-pending)';
 
 export function wireListen() {
@@ -7,9 +7,16 @@ export function wireListen() {
   const synth = window.speechSynthesis;
   let current = null;
 
+  // Prefer the natural-sounding voices most browsers now ship, then
+  // other good English voices, then whatever is there.
+  const PREFERRED = [/natural|neural|online/i, /google (us|uk) english/i, /samantha|ava|allison|serena|daniel|karen|moira/i];
   function pickVoice() {
     const v = synth.getVoices().filter((x) => /^en/i.test(x.lang));
-    return v.find((x) => /(daniel|alex|aaron|google us english|male)/i.test(x.name)) || v[0] || null;
+    for (const re of PREFERRED) {
+      const hit = v.find((x) => re.test(x.name));
+      if (hit) return hit;
+    }
+    return v.find((x) => x.default) || v[0] || null;
   }
 
   function stop() {
@@ -32,7 +39,7 @@ export function wireListen() {
       stop();
       const u = new SpeechSynthesisUtterance(el.firstChild?.textContent || text);
       const voice = pickVoice(); if (voice) u.voice = voice;
-      u.rate = 1.05; u.pitch = 1.1;
+      u.rate = 1; u.pitch = 1.05;
       u.onend = u.onerror = () => { if (current === b) stop(); };
       current = b; b.classList.add('is-playing');
       synth.speak(u);

@@ -18,3 +18,18 @@ describe("ask about a float", () => {
     expect(stripEmDashes("cold \u2014 really cold")).toBe("cold, really cold");
   });
 });
+
+describe("visit tag and optional name", () => {
+  const base = { wmo: 1902111, question: "how deep?" };
+  it("keeps a well-formed tag and a plain name", () => {
+    const v = validateAskInput({ ...base, session: "blue-otter-42", name: "  Ana  María " })!;
+    expect(v.session).toBe("blue-otter-42");
+    expect(v.name).toBe("Ana María");
+  });
+  it("drops odd tags and names but still accepts the question", () => {
+    const v = validateAskInput({ ...base, session: "x'); drop table", name: "<script>" })!;
+    expect(v.session).toBeNull();
+    expect(v.name).toBeNull();
+    expect(validateAskInput({ ...base, name: "x".repeat(41) })!.name).toBeNull();
+  });
+});

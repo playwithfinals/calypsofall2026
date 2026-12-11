@@ -231,6 +231,7 @@ function CalypsoPage() {
             {"\u21ba"}
           </button>
         </div>
+        <p id="oa-live" className="oa-live" aria-live="polite"></p>
         {/* About this data: small numbers under the map, each clickable. */}
         <dl id="oa-stats" className="oa-stats oa-stats-under"></dl>
         <aside id="oa-inspector" className="oa-inspector" aria-live="polite">
@@ -377,9 +378,11 @@ function CalypsoPage() {
             <p>
               The note under each float is written from four of its numbers: its ID, its temperature
               near the surface, its deepest reading and the date. If a language model is available
-              it gets just those; if not, a few simple rules write the note. Questions work the same
-              way: the model only sees that one float&rsquo;s measurements. It is told to stick to
-              them, but language models can still slip, so double-check anything important.
+              it gets just those; if not, a few simple rules write the note. For a question, the
+              server first asks Argo&rsquo;s ERDDAP server for that float&rsquo;s latest profile
+              (falling back to the snapshot if it doesn&rsquo;t answer), and the model only sees
+              that one float&rsquo;s measurements. It is told to stick to them, but language models
+              can still slip, so double-check anything important.
             </p>
           </div>
 
@@ -408,9 +411,11 @@ function CalypsoPage() {
             <h3>Privacy</h3>
             <p>
               No accounts, cookies, ads or trackers, and the fonts come from this site. Your browser
-              keeps one thing on your device: the short float summaries it already loaded.
-              Questions you ask go to the language model, then get saved for this project with no
-              name or details about you. Nobody else sees them on the site.
+              keeps the short float notes it already loaded and, if you gave one, your name.
+              Questions you ask go to the language model, then get saved for this project with a
+              random tag for your visit (like &ldquo;blue-otter-42&rdquo;) and your name only if
+              you type one in. Nobody else sees them on the site. Asking by voice uses your
+              browser&rsquo;s speech recognition, which some browsers process on their own servers.
             </p>
           </div>
 

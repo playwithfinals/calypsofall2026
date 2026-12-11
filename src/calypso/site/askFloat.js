@@ -20,15 +20,17 @@ export function wireAskFloat(host) {
     <div class="oa-ask-head">
       <span class="oa-ask-title">Ask this float</span>
       <button type="button" class="oa-ask-reset" hidden>Reset</button>
-      <span class="oa-ask-hint">Answers use only what it recorded. Questions are saved for this research project.</span>
+      <span class="oa-ask-hint">Answers use only what it recorded, checked live with the Argo servers. Questions are saved for this research project.</span>
     </div>
     <ol class="oa-ask-log" aria-live="polite"></ol>
     <div class="oa-ask-chips"></div>
     <form class="oa-ask-form">
       <input class="oa-ask-input" name="q" maxlength="400" autocomplete="off"
         placeholder="Why is the surface so warm here?" aria-label="Ask a question about this float" />
+      <button class="oa-ask-mic" type="button" hidden aria-label="Ask by voice" title="Ask by voice"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button class="oa-ask-send" type="submit">Ask</button>
     </form>
+    <label class="oa-ask-who">Your name (optional) <input class="oa-ask-name" maxlength="40" autocomplete="given-name" /></label>
   `;
   host.appendChild(box);
   const log = box.querySelector('.oa-ask-log');
@@ -37,6 +39,11 @@ export function wireAskFloat(host) {
   const input = box.querySelector('.oa-ask-input');
   const send = box.querySelector('.oa-ask-send');
   const reset = box.querySelector('.oa-ask-reset');
+  const nameInput = box.querySelector('.oa-ask-name');
+  nameInput.value = loadName();
+  const onName = () => saveName(nameInput.value);
+  nameInput.addEventListener('change', onName);
+  const stopMic = wireMic(box.querySelector('.oa-ask-mic'), input, (q) => ask(q));
 
   let history = [];
   let token = 0;
@@ -66,7 +73,7 @@ export function wireAskFloat(host) {
       const res = await requestFloatAnswer({
         // The server writes its own field note from the dataset, so the
         // page's copy isn't sent.
-        data: { wmo: selectedFloatId.value, question: q, history },
+        data: { wmo: selectedFloatId.value, question: q, history, session: sessionTag(), name: nameInput.value.trim() },
       });
       if (myToken !== token) return;
       pending.classList.remove('oa-ask-pending');
@@ -122,9 +129,63 @@ export function wireAskFloat(host) {
 
   return () => {
     stop();
+    stopMic();
     chips.removeEventListener('click', onChip);
     reset.removeEventListener('click', onReset);
     form.removeEventListener('submit', onSubmit);
+    nameInput.removeEventListener('change', onName);
     box.remove();
   };
+}
+
+// Ask by voice, with the browser's own speech recognition (Chrome, Edge,
+// Safari). The button stays hidden where it isn't supported. What was
+// heard goes into the box and is sent.
+function wireMic(button, input, onDone) {
+  const Rec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  if (!button || !Rec) return () => {};
+  button.hidden = false;
+  let rec = null;
+  const stop = () => { rec?.abort(); rec = null; button.classList.remove('is-listening'); };
+  button.addEventListener('click', () => {
+    if (rec) { stop(); return; }
+    rec = new Rec();
+    rec.lang = 'en-US';
+    rec.interimResults = true;
+    rec.onresult = (e) => {
+      const r = e.results[e.results.length - 1];
+      input.value = r[0].transcript;
+      if (r.isFinal) { const q = input.value; stop(); onDone(q); }
+    };
+    rec.onerror = rec.onend = () => stop();
+    button.classList.add('is-listening');
+    rec.start();
+  });
+  return stop;
+}
+
+// A tag for this visit (kept until the tab closes), e.g. "blue-otter-42",
+// so saved questions from one visit can be grouped. Not linked to anything.
+const WORDS_A = ['blue', 'deep', 'salty', 'calm', 'cold', 'warm', 'quiet', 'bright', 'misty', 'tidal'];
+const WORDS_B = ['otter', 'kelp', 'squid', 'gull', 'reef', 'whale', 'shell', 'crab', 'wave', 'seal'];
+function sessionTag() {
+  try {
+    let tag = sessionStorage.getItem('oa-session');
+    if (!tag) {
+      const r = (n) => Math.floor(Math.random() * n);
+      tag = `${WORDS_A[r(10)]}-${WORDS_B[r(10)]}-${String(r(100)).padStart(2, '0')}`;
+      sessionStorage.setItem('oa-session', tag);
+    }
+    return tag;
+  } catch {
+    return null;
+  }
+}
+
+// The optional name is remembered on this device only.
+function loadName() {
+  try { return localStorage.getItem('oa-name') || ''; } catch { return ''; }
+}
+function saveName(name) {
+  try { name.trim() ? localStorage.setItem('oa-name', name.trim()) : localStorage.removeItem('oa-name'); } catch { /* storage off */ }
 }

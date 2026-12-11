@@ -817,6 +817,24 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 .oa-ask-input:focus { border-bottom-color: var(--oa-accent); }
 .oa-ask-send { background: var(--oa-ink); color: var(--oa-paper); border-color: var(--oa-ink); }
 .oa-ask-send:disabled { opacity: 0.5; cursor: default; transform: none; }
+/* Live status under the map: a small dot and one line. */
+.oa-live { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12px; opacity: 0.7; }
+.oa-live:empty { display: none; }
+.oa-live-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #9aa5a4; }
+.oa-live[data-state="ok"] .oa-live-dot { background: #2f9e6e; animation: oa-live-pulse 2.4s ease-in-out infinite; }
+.oa-live[data-state="down"] .oa-live-dot { background: #d08a2e; }
+@keyframes oa-live-pulse { 50% { box-shadow: 0 0 0 4px rgba(47, 158, 110, 0.18); } }
+@media (prefers-reduced-motion: reduce) { .oa-live-dot { animation: none !important; } }
+/* Optional name under the ask box. */
+.oa-ask-who { display: block; margin-top: 8px; font-size: 12px; opacity: 0.7; }
+.oa-ask-name { font: inherit; font-size: 12px; color: var(--oa-ink); background: transparent; border: 0; border-bottom: 1px solid rgba(18, 60, 58, 0.3); padding: 2px 4px; width: 14ch; margin-left: 6px; }
+.oa-ask-name:focus { outline: none; border-bottom-color: var(--oa-ink); }
+/* Ask by voice: a small round button that pulses while listening. */
+.oa-ask-mic { border: 1px solid rgba(18, 60, 58, 0.25); background: transparent; border-radius: 999px; width: 40px; flex: none; cursor: pointer; color: var(--oa-ink); display: inline-grid; place-items: center; }
+.oa-ask-mic:hover { border-color: var(--oa-ink); }
+.oa-ask-mic.is-listening { border-color: var(--oa-ink); animation: oa-mic-pulse 1.2s ease-in-out infinite; }
+@keyframes oa-mic-pulse { 50% { box-shadow: 0 0 0 6px rgba(18, 60, 58, 0.12); } }
+@media (prefers-reduced-motion: reduce) { .oa-ask-mic.is-listening { animation: none; background: rgba(18, 60, 58, 0.08); } }
 
 /* Hero with the Calypso portrait as a frontispiece */
 .oa-hero-grid.oa-hero-inner { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); gap: 64px; align-items: center; }
