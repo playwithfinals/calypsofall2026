@@ -53,6 +53,7 @@ export function bootCalypso() {
   const floats = [...featured];
   let fleetRows = null;
   let setFleetOnMap = null;
+  let focusMap = null;
 
   let currentDispose = null;
   let destroyed = false;
@@ -69,10 +70,11 @@ export function bootCalypso() {
     loading.textContent = 'Casting nets\u2026';
     container.appendChild(loading);
 
-    createMap(container, featured, { onFleetPick: (wmo) => fleet.pick(wmo) }).then(({ dispose, setFleet }) => {
+    createMap(container, featured, { onFleetPick: (wmo) => fleet.pick(wmo) }).then(({ dispose, setFleet, focus }) => {
       if (destroyed) { dispose(); return; }
       currentDispose = dispose;
       setFleetOnMap = setFleet;
+      focusMap = focus;
       if (fleetRows) setFleet(fleetRows);
       loading.remove();
     });
@@ -82,6 +84,9 @@ export function bootCalypso() {
   const fleet = wireFleet(document.getElementById('oa-live'), floats, (rows) => {
     fleetRows = rows;
     setFleetOnMap?.(rows);
+  }, {
+    recordsEl: document.getElementById('oa-records'),
+    focus: (lon, lat) => focusMap?.(lon, lat),
   });
   disposers.push(fleet.dispose);
 

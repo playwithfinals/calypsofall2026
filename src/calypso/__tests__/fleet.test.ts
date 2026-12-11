@@ -24,6 +24,7 @@ describe("the fleet index", () => {
       time: "2026-12-11T08:55:58Z",
       dac: "bodc",
       file: "bodc/1902111/profiles/R1902111_089.nc",
+      cycle: 89,
     });
     expect(new Set(fleet.map((x) => x.wmo)).size).toBe(fleet.length);
   });
@@ -73,5 +74,34 @@ describe("opening a fleet float", () => {
   it("only accepts real float numbers", () => {
     expect(validateWmo({ wmo: 1902111 })).toBe(1902111);
     for (const bad of [{ wmo: "x" }, { wmo: 1.5 }, { wmo: -3 }, null, { wmo: 1e12 }]) expect(() => validateWmo(bad)).toThrow();
+  });
+});
+
+describe("this week's robot records", () => {
+  it("gives a record only to a robot whose newest profile opens", async () => {
+    vi.resetModules();
+    const { getFleetRecords } = await import("../ask/fleet.server");
+    const line = (wmo: number, cycle: number, lat: number, day: string) =>
+      `aoml/${wmo}/profiles/R${wmo}_${String(cycle).padStart(3, "0")}.nc,202612${day}000000,${lat},10,A,846,AO,x`;
+    const rows = [
+      line(4902915, 700, 27.2, "10"), // most dives, but its file won't open
+      line(4902912, 698, 26.6, "10"),
+      line(4903981, 1, 84.2, "09"),
+      line(3902557, 102, -64.5, "08"),
+      ...Array.from({ length: 120 }, (_, i) => line(4900000 + i, 50, 10, "10")),
+    ];
+    const fake = vi.fn(async (url: string) => {
+      if (url.endsWith(".txt")) return new Response(rows.join("\n"));
+      if (url.includes("4902915")) return new Response("", { status: 404 });
+      return new Response(nc);
+    });
+    const r = await getFleetRecords(fake as unknown as typeof fetch, Date.parse("2026-12-12T00:00:00Z"));
+    expect(r.map((x) => [x.value, x.wmo])).toEqual([
+      ["Dive 698", 4902912],
+      ["84.2°N", 4903981],
+      ["64.5°S", 3902557],
+      ["1", 4903981],
+    ]);
+    expect(r[3]!.label).toBe("robot on its first dive");
   });
 });

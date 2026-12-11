@@ -232,6 +232,8 @@ function CalypsoPage() {
           </button>
         </div>
         <div id="oa-live" className="oa-live" aria-live="polite"></div>
+        {/* This week's robot records, from the live fleet (site/records.js). */}
+        <div id="oa-records" className="oa-records"></div>
         {/* About this data: small numbers under the map, each clickable. */}
         <dl id="oa-stats" className="oa-stats oa-stats-under"></dl>
         <aside id="oa-inspector" className="oa-inspector" aria-live="polite">

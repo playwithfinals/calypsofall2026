@@ -128,8 +128,7 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
         const [x, y] = projection([lon, lat]);
         return [wmo, x, y];
       });
-    const r = 1.6;
-    const d = fleetXY.map(([, x, y]) => `M${(x - r).toFixed(1)},${y.toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`).join('');
+    const d = fleetXY.map(([, x, y]) => `M${x.toFixed(1)},${y.toFixed(1)}h0`).join('');
     for (const p of fleetPaths) p.setAttribute('d', d);
     drawRing(selectedFloatId.peek());
   }
@@ -203,9 +202,17 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
     }
   });
 
+  // Zooms to a spot (used by the robot records), keeping it in view.
+  function focus(lon, lat) {
+    const [x, y] = projection([lon, lat]);
+    const k = 4;
+    select(svg).call(zoomBehavior.transform, zoomIdentity.translate(width / 2 - k * x, height / 2 - k * y).scale(k));
+  }
+
   return {
     svg,
     setFleet,
+    focus,
     dispose: () => {
       dispose();
       clearInterval(terminatorTimer);

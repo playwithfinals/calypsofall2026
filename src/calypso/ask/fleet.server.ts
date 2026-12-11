@@ -14,7 +14,9 @@ const TTL_MS = 60 * 60 * 1000; // the index and each profile are kept an hour
 const TIMEOUT_MS = 10_000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type FleetFloat = { wmo: number; lat: number; lon: number; time: string; dac: string; file: string };
+// `cycle` is the dive number, from the file name (R1902111_089.nc is
+// float 1902111's dive 89).
+export type FleetFloat = { wmo: number; lat: number; lon: number; time: string; dac: string; file: string; cycle: number };
 
 // One line of the index: file,date,latitude,longitude,ocean,profiler_type,
 // institution,date_update, e.g.
@@ -29,7 +31,7 @@ export function parseFleetIndex(text: string, since = -Infinity): FleetFloat[] {
   for (const line of text.split("\n")) {
     if (!line || line.startsWith("#") || line.startsWith("file,")) continue;
     const [file = "", date = "", lat = "", lon = ""] = line.split(",");
-    const m = /^([a-z]+)\/(\d+)\/profiles\/[RD](\d+)_\d+\.nc$/.exec(file);
+    const m = /^([a-z]+)\/(\d+)\/profiles\/[RD](\d+)_(\d+)\.nc$/.exec(file);
     if (!m || m[2] !== m[3] || !/^\d{14}$/.test(date)) continue;
     const la = Number(lat);
     const lo = Number(lon);
@@ -37,7 +39,7 @@ export function parseFleetIndex(text: string, since = -Infinity): FleetFloat[] {
     const time = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}T${date.slice(8, 10)}:${date.slice(10, 12)}:${date.slice(12, 14)}Z`;
     const wmo = Number(m[2]);
     const prev = latest.get(wmo);
-    if (!prev || time > prev.time) latest.set(wmo, { wmo, lat: la, lon: lo, time, dac: m[1]!, file });
+    if (!prev || time > prev.time) latest.set(wmo, { wmo, lat: la, lon: lo, time, dac: m[1]!, file, cycle: Number(m[4]) });
   }
   return [...latest.values()].filter((f) => Date.parse(f.time) >= since).sort((a, b) => a.wmo - b.wmo);
 }
@@ -97,4 +99,43 @@ export async function loadFleetFloat(wmo: number, fetchImpl: typeof fetch = fetc
     }
   }
   throw lastError;
+}
+
+// This week's robot records. A robot only holds a record if its newest
+// profile can be opened (has readings flagged good); otherwise the next
+// one in line gets it. Checking also caches the holders' profiles, so a
+// tap opens them at once. Each record tries at most 4 robots.
+export type FleetRecord = { value: string; label: string; wmo: number; lat: number; lon: number };
+let records: { at: number; list: FleetRecord[] } | null = null;
+
+export async function getFleetRecords(fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<FleetRecord[]> {
+  const { at, floats } = await getFleetFloats(fetchImpl, now);
+  if (records && records.at === at) return records.list;
+  const firstDives = floats.filter((f) => f.cycle <= 1);
+  const lat = (v: number) => `${Math.abs(v).toFixed(1)}\u00b0${v >= 0 ? "N" : "S"}`;
+  const kinds: { order: (a: FleetFloat, b: FleetFloat) => number; value: (f: FleetFloat) => string; label: string }[] = [
+    { order: (a, b) => b.cycle - a.cycle, value: (f) => `Dive ${f.cycle.toLocaleString("en-US")}`, label: "the most dives of any robot this week" },
+    { order: (a, b) => b.lat - a.lat, value: (f) => lat(f.lat), label: "the farthest north a robot came up" },
+    { order: (a, b) => a.lat - b.lat, value: (f) => lat(f.lat), label: "the farthest south a robot came up" },
+  ];
+  const holder = async (candidates: FleetFloat[]) => {
+    for (const f of candidates.slice(0, 4)) {
+      if (await loadFleetFloat(f.wmo, fetchImpl, now).catch(() => null)) return f;
+    }
+    return null;
+  };
+  const found = await Promise.all([
+    ...kinds.map(async (k) => {
+      const f = await holder([...floats].sort(k.order));
+      return f && { value: k.value(f), label: k.label, wmo: f.wmo, lat: f.lat, lon: f.lon };
+    }),
+    (async () => {
+      const f = await holder([...firstDives].sort((a, b) => b.time.localeCompare(a.time)));
+      const n = firstDives.length;
+      return f && { value: String(n), label: n === 1 ? "robot on its first dive" : "robots on their first dive", wmo: f.wmo, lat: f.lat, lon: f.lon };
+    })(),
+  ]);
+  const list = found.filter((r): r is FleetRecord => r !== null);
+  records = { at, list };
+  return list;
 }

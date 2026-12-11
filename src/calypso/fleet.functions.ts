@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { getFleetFloats, loadFleetFloat } from "./ask/fleet.server";
+import { getFleetFloats, getFleetRecords, loadFleetFloat } from "./ask/fleet.server";
 import { allowRequest, clientKey } from "./ask/rateLimit.server";
 
 // Every float that surfaced in the last 7 days, for the map: [wmo, lat,
@@ -11,6 +11,16 @@ export const getFleet = createServerFn({ method: "GET" }).handler(async () => {
     asOf: new Date(at).toISOString(),
     floats: floats.map((f) => [f.wmo, Math.round(f.lat * 100) / 100, Math.round(f.lon * 100) / 100, f.time.slice(0, 10)] as const),
   };
+});
+
+// This week's robot records (most dives, farthest north and south, first
+// dives), each held by a robot whose newest profile opens.
+export const getRecords = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    return { records: await getFleetRecords() };
+  } catch {
+    return { records: [] };
+  }
 });
 
 export function validateWmo(data: unknown): number {
