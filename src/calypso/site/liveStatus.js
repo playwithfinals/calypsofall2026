@@ -1,17 +1,19 @@
 import { checkArgoServers } from '../serverStatus.functions';
+import { refreshFloats } from '../liveData.functions';
 import { getDatasetMeta } from '../data/index.js';
 
-// The status line under the map. Click it to open the "Data servers" panel:
-// the three public Argo servers with whether each answers right now, and a
-// switch for which one live answers use (saved in this browser). Re-checks
-// every 5 minutes while the tab is visible.
+// The server bar under the map: pick an Argo server and press Update to
+// load every float's latest profile from it. The page does one update on
+// load with the saved choice, so the map shows today's data. "Weekly
+// snapshot" goes back to the data file. The choice is also used by "Ask
+// this float", and is saved in this browser.
 
 const CHOICES = [
   ['auto', 'Automatic'],
-  ['erddap', 'ERDDAP'],
-  ['gdac', 'GDAC'],
-  ['s3', 'S3 mirror'],
-  ['snapshot', 'Snapshot only'],
+  ['erddap', 'Ifremer ERDDAP'],
+  ['gdac', 'Argo GDAC'],
+  ['s3', 'GDAC mirror (S3)'],
+  ['snapshot', 'Weekly snapshot'],
 ];
 
 export function getServerChoice() {
@@ -23,111 +25,100 @@ export function getServerChoice() {
   }
 }
 
-export function wireLiveStatus(el) {
+const shortDay = (iso) =>
+  new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const clock = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+// onData(updated, checkedAt) gets the floats a server had newer profiles
+// for ([] means back to the snapshot).
+export function wireLiveStatus(el, { onData } = {}) {
   if (!el) return () => {};
   const meta = getDatasetMeta();
-  const day = meta.generatedAt
-    ? new Date(`${meta.generatedAt}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-    : null;
-  const snapshot = day ? `map data from ${day}, refreshed weekly` : 'map data refreshed weekly';
+  const snap = meta.generatedAt ? `the ${shortDay(meta.generatedAt)} snapshot` : 'the snapshot';
 
   el.innerHTML = `
-    <button type="button" class="oa-live-line" aria-expanded="false" aria-controls="oa-servers">
-      <span class="oa-live-dot" aria-hidden="true"></span><span class="oa-live-text">Checking the Argo servers…</span>
-      <span class="oa-live-more">Servers <span aria-hidden="true">▾</span></span>
-    </button>
-    <div id="oa-servers" class="oa-servers" hidden>
-      <ul class="oa-servers-list"></ul>
-      <fieldset class="oa-servers-pick">
-        <legend>Live answers use</legend>
-        ${CHOICES.map(([id, label]) => `<label><input type="radio" name="oa-server" value="${id}"> ${label}</label>`).join('')}
-      </fieldset>
-      <p class="oa-servers-note">All three serve the same Argo data. ERDDAP answers queries; the GDAC holds the original files; the S3 mirror is a copy of the GDAC and can run a cycle or two behind. Automatic tries them in that order. Checked every 5 minutes.</p>
-    </div>`;
-  const line = el.querySelector('.oa-live-line');
+    <span class="oa-live-dot" aria-hidden="true"></span>
+    <span class="oa-live-text" role="status">Checking the Argo servers…</span>
+    <span class="oa-live-controls">
+      <label class="oa-live-label" for="oa-server-pick">Data from</label>
+      <select id="oa-server-pick" class="oa-live-select">
+        ${CHOICES.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}
+      </select>
+      <button type="button" class="oa-pill oa-live-update">Update</button>
+    </span>`;
   const text = el.querySelector('.oa-live-text');
-  const panel = el.querySelector('.oa-servers');
-  const list = el.querySelector('.oa-servers-list');
-  const radios = [...el.querySelectorAll('input[name="oa-server"]')];
-  let servers = null;
+  const select = el.querySelector('select');
+  const button = el.querySelector('.oa-live-update');
+  const labels = Object.fromEntries(CHOICES);
   let stopped = false;
+  let busy = false;
+  select.value = getServerChoice();
 
-  function render() {
-    const choice = getServerChoice();
-    radios.forEach((r) => { r.checked = r.value === choice; });
-    if (!servers) return;
-    const inUse = choice === 'snapshot' ? null
-      : choice === 'auto' ? servers.find((s) => s.ok) || null
-      : servers.find((s) => s.id === choice);
-    list.innerHTML = '';
-    for (const s of servers) {
-      const li = document.createElement('li');
-      li.dataset.state = s.ok ? 'ok' : 'down';
-      li.innerHTML = '<span class="oa-live-dot" aria-hidden="true"></span>';
-      const name = document.createElement('span');
-      name.className = 'oa-servers-name';
-      name.textContent = s.name;
-      const state = document.createElement('span');
-      state.className = 'oa-servers-state';
-      state.textContent = s.ok ? `connected · ${(s.ms / 1000).toFixed(1)} s` : 'not answering';
-      li.append(name, state);
-      if (inUse && s.id === inUse.id) {
-        const tag = document.createElement('span');
-        tag.className = 'oa-servers-inuse';
-        tag.textContent = 'in use';
-        li.append(tag);
+  const show = (state, msg) => {
+    el.dataset.state = state;
+    text.textContent = msg;
+  };
+
+  // Marks each server in the list as answering or not, with its speed.
+  async function annotate() {
+    try {
+      const { servers } = await checkArgoServers();
+      if (stopped) return;
+      for (const s of servers) {
+        const opt = select.querySelector(`option[value="${s.id}"]`);
+        if (opt) opt.textContent = `${labels[s.id]} · ${s.ok ? `${(s.ms / 1000).toFixed(1)} s` : 'not answering'}`;
       }
-      list.append(li);
-    }
-    if (choice === 'snapshot') {
-      el.dataset.state = 'idle';
-      text.textContent = `Snapshot only · answers use the ${snapshot.replace(', refreshed weekly', '')}`;
-    } else if (inUse && inUse.ok) {
-      el.dataset.state = 'ok';
-      text.textContent = `Connected to ${inUse.name} · answers use the latest readings · ${snapshot}`;
-    } else {
-      el.dataset.state = 'down';
-      text.textContent = `${inUse ? inUse.name : 'Argo servers'} not answering · answers use the ${snapshot.replace(', refreshed weekly', '')}`;
+    } catch {
+      /* the list just stays without speeds */
     }
   }
 
-  async function check() {
-    if (stopped || document.hidden) return;
-    try {
-      const res = await checkArgoServers();
-      if (stopped) return;
-      servers = res.servers;
-    } catch {
-      if (stopped) return;
-      servers = servers || [];
-      el.dataset.state = 'down';
-      text.textContent = `Status unavailable · ${snapshot}`;
+  async function update() {
+    if (busy || stopped) return;
+    const choice = select.value;
+    try { localStorage.setItem('oa-server', choice); } catch { /* storage off */ }
+    if (choice === 'snapshot') {
+      onData?.([], null);
+      show('idle', `Showing ${snap}, the data file the site ships with.`);
       return;
     }
-    render();
+    busy = true;
+    button.disabled = true;
+    show('checking', `Asking ${choice === 'auto' ? 'the Argo servers' : labels[choice]} for every float’s latest profile…`);
+    try {
+      const res = await refreshFloats({ data: { source: choice } });
+      if (stopped) return;
+      if ('error' in res) {
+        show('down', res.error);
+        return;
+      }
+      onData?.(res.updated, res.checkedAt);
+      const at = clock(new Date(res.checkedAt));
+      const n = res.updated.length;
+      const who = choice === 'auto' ? 'The Argo servers' : labels[choice];
+      if (res.unreachable === res.checked) {
+        show('down', `${who} didn’t answer · showing ${snap} · try another server`);
+      } else if (!n) {
+        show('ok', `${choice === 'auto' ? 'Argo servers' : labels[choice]}: no profiles newer than ${snap} yet · checked ${at}`);
+      } else {
+        const names = [...new Set(res.updated.map((u) => u.server))].join(', ');
+        const newest = res.updated.map((u) => u.time).sort().at(-1);
+        const missed = res.unreachable ? ` · ${res.unreachable} not reached` : '';
+        show('ok', `Live from ${names} · ${n} of ${res.checked} floats have a newer profile, latest ${shortDay(newest)}${missed} · checked ${at}`);
+      }
+    } catch {
+      if (!stopped) show('down', `Couldn’t reach the server · showing ${snap}`);
+    } finally {
+      busy = false;
+      button.disabled = false;
+    }
   }
 
-  const onLine = () => {
-    panel.hidden = !panel.hidden;
-    line.setAttribute('aria-expanded', String(!panel.hidden));
-  };
-  const onPick = (e) => {
-    if (e.target.name !== 'oa-server') return;
-    try { localStorage.setItem('oa-server', e.target.value); } catch { /* storage off */ }
-    render();
-  };
-  line.addEventListener('click', onLine);
-  panel.addEventListener('change', onPick);
-  el.dataset.state = 'checking';
-  render();
-  check();
-  const timer = setInterval(check, 5 * 60 * 1000);
-  const onVisible = () => { if (!document.hidden) check(); };
-  document.addEventListener('visibilitychange', onVisible);
+  button.addEventListener('click', update);
+  annotate();
+  update();
   return () => {
     stopped = true;
-    clearInterval(timer);
-    document.removeEventListener('visibilitychange', onVisible);
     el.textContent = '';
   };
 }

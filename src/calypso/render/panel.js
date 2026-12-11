@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals-core';
-import { selectedFloatId } from '../state/store.js';
+import { selectedFloatId, dataVersion } from '../state/store.js';
 import { theme, tempColor } from '../theme.js';
 import { generateFieldNote } from '../notes/fieldNotes.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
@@ -29,6 +29,7 @@ export function createInfoPanel(container, floats) {
   let typeTimer = null;
 
   return effect(() => {
+    dataVersion.value; // redraw after the map's Update button
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
     clearInterval(typeTimer);
 

@@ -31,9 +31,20 @@ export type FloatData = {
   dac?: string | null;
 };
 export type Source = ServerId | "auto" | "snapshot";
-export type LiveResult = { float: FloatData; live: boolean; server: string | null };
+// answered: at least one server replied (false means every one tried was
+// down or too slow, so "nothing newer" isn't known).
+export type LiveResult = {
+  float: FloatData;
+  live: boolean;
+  server: string | null;
+  answered: boolean;
+};
 
-const cache = new Map<string, { at: number; float: FloatData | null; server: ServerId | null }>();
+// Keeps the raw profile each server gave, not a merged float.
+const cache = new Map<
+  string,
+  { at: number; latest: LatestProfile | null; server: ServerId | null; answered: boolean }
+>();
 
 // The bundled float, updated with the newest profile if the server has one.
 export function mergeLatest(bundled: FloatData, latest: LatestProfile | null): FloatData | null {
@@ -59,32 +70,53 @@ export async function getLatestFloat(
   source: Source = "auto",
   fetchImpl: typeof fetch = fetch,
 ): Promise<LiveResult> {
-  if (source === "snapshot") return { float: bundled, live: false, server: null };
+  if (source === "snapshot") return { float: bundled, live: false, server: null, answered: true };
+  const result = (
+    latest: LatestProfile | null,
+    server: ServerId | null,
+    answered: boolean,
+  ): LiveResult => {
+    // Compared with the bundled float on every call, so a newer data file
+    // is never hidden behind an older cached answer.
+    const fresh = server ? mergeLatest(bundled, latest) : null;
+    return fresh && server
+      ? { float: fresh, live: true, server: SERVER_NAMES[server], answered: true }
+      : { float: bundled, live: false, server: null, answered };
+  };
   const key = `${bundled.wmo}:${source}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < (hit.float ? HIT_TTL_MS : MISS_TTL_MS)) {
-    return hit.float && hit.server
-      ? { float: hit.float, live: true, server: SERVER_NAMES[hit.server] }
-      : { float: bundled, live: false, server: null };
+  if (hit && Date.now() - hit.at < (hit.latest ? HIT_TTL_MS : MISS_TTL_MS)) {
+    return result(hit.latest, hit.server, hit.answered);
   }
-  let fresh: FloatData | null = null;
+  let latest: LatestProfile | null = null;
   let used: ServerId | null = null;
+  let answered = false;
   for (const server of source === "auto" ? SERVER_IDS : [source]) {
+    // The GDAC servers file floats under their data centre; without it
+    // they can't be asked.
+    if (server !== "erddap" && !bundled.dac) continue;
     try {
-      fresh = mergeLatest(
-        bundled,
-        await fetchLatest(server, bundled.wmo, bundled.dac ?? null, fetchImpl),
+      const p = await fetchLatest(
+        server,
+        bundled.wmo,
+        bundled.dac ?? null,
+        fetchImpl,
+        bundled.time,
       );
-    } catch {
-      fresh = null; // slow or down: try the next one
-    }
-    if (fresh) {
-      used = server;
+      answered = true;
+      if (mergeLatest(bundled, p)) {
+        latest = p;
+        used = server;
+      }
+      // The servers hold the same Argo data, so "auto" stops at the first
+      // one that answers and asks the next only if one is down or slow.
       break;
+    } catch {
+      // slow or down: try the next one
     }
   }
-  cache.set(key, { at: Date.now(), float: fresh, server: used });
-  return fresh && used
-    ? { float: fresh, live: true, server: SERVER_NAMES[used] }
-    : { float: bundled, live: false, server: null };
+  // Failures are kept only a minute, so a server that comes back is used soon.
+  const at = answered ? Date.now() : Date.now() - MISS_TTL_MS + 60_000;
+  cache.set(key, { at, latest, server: used, answered });
+  return result(latest, used, answered);
 }

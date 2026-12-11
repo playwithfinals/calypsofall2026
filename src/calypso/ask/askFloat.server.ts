@@ -15,7 +15,7 @@ const INSTRUCTIONS = `You answer visitors' questions on calypso, a website that 
 
 About the project (use when asked; don't volunteer it):
 - calypso was made by Bhavishya Srivastava and Ankit Saha as a junior-year research project, Fall 2026. It's hosted on Lovable. The code and the paper are linked at the top of the page.
-- It shows about 18 floats, a few from each of six ocean regions, refreshed weekly from the public Argo servers. Every number on the page can be clicked to see where it came from.
+- It shows about 20 floats, a few from each of six ocean regions plus two in the Arctic, refreshed weekly from the public Argo servers, and updated live from them when a visitor opens the page. Every number on the page can be clicked to see where it came from.
 - Argo is an international program of about 3,800 robotic floats. Every 10 days a float sinks to about 1,000 m, drifts, dives to 2,000 m, then rises while measuring temperature, salinity and pressure, and sends the profile home by satellite.
 - The name: Calypso, the nymph in Homer's Odyssey whose name comes from the Greek for "to hide".
 

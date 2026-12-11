@@ -364,11 +364,19 @@ function CalypsoPage() {
             <h3>The data</h3>
             <p>
               Every float here comes from the public Argo servers. A script asks Ifremer&rsquo;s ERDDAP server for up to three
-              floats per ocean region that reported in the last 30 days, across six regions, so the
-              map isn&rsquo;t all one corner of the world. If that server is down it tries two
-              backups, then a saved sample of older floats. It never makes data up, and it writes
-              down which server answered plus a short check code, so anyone can confirm later that
-              not a single number has changed.
+              floats per ocean region that reported in the last 30 days, across six regions plus two
+              floats in the Arctic, so the map isn&rsquo;t all one corner of the world. If that server
+              is down it tries two backups, then a saved sample of older floats. It never makes data
+              up, and it writes down which server answered plus a short check code, so anyone can
+              confirm later that not a single number has changed. This runs every Monday.
+            </p>
+            <p>
+              Between those weekly runs, the bar under the map asks a live Argo server for each
+              float&rsquo;s latest profile when the page opens, and again when you press Update.
+              You can pick the server: Ifremer&rsquo;s ERDDAP, the Argo GDAC (the original files
+              the floats&rsquo; data centres publish), or its copy on Amazon S3. All three use the
+              same rule as the weekly file: corrected values where they exist, and only readings
+              flagged good.
             </p>
             <p id="oa-data-status" className="oa-data-status"></p>
           </div>
@@ -379,7 +387,7 @@ function CalypsoPage() {
               The note under each float is written by a few simple rules from four of its numbers:
               its ID, its temperature near the surface, its deepest reading and the date. For a question, the
               server first gets that float&rsquo;s latest profile from a live Argo server (ERDDAP, the
-              GDAC or its S3 mirror; pick one under &ldquo;Servers&rdquo; below the map), falling back
+              GDAC or its S3 mirror, whichever you picked under the map), falling back
               to the snapshot if none answers, and the model only sees
               that one float&rsquo;s measurements. It is told to stick to them, but language models
               can still slip, so double-check anything important.

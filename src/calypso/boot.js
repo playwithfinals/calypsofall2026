@@ -3,11 +3,11 @@
 import { createMap } from './render/map.js';
 import { createDepthControl } from './render/controls.js';
 import { createInfoPanel } from './render/panel.js';
-import { loadArgoFloats, getDatasetMeta } from './data/index.js';
+import { loadArgoFloats, getDatasetMeta, applyLiveFloats } from './data/index.js';
 import { wireThresholdNav } from './site/threshold.js';
 import { wireFullscreen, onFullscreenChange } from './site/fullscreen.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
-import { selectedFloatId } from './state/store.js';
+import { selectedFloatId, dataVersion } from './state/store.js';
 import { wireAskFloat } from './site/askFloat.js';
 import { wireDriftReplay } from './site/driftReplay.js';
 import { wireListen } from './site/listen.js';
@@ -47,6 +47,8 @@ export function bootCalypso() {
   const container = document.getElementById('map');
   const uiLayer = document.getElementById('oa-map-ui');
   const floats = loadArgoFloats();
+  // The weekly data file as shipped, so the server bar can go back to it.
+  const snapshot = structuredClone(floats);
 
   let currentDispose = null;
   let destroyed = false;
@@ -73,7 +75,7 @@ export function bootCalypso() {
   mountMap();
   renderStats(document.getElementById('oa-stats'), floats);
   // Controls and the float log go in the overlay layer, not the map.
-  createDepthControl(uiLayer, floats);
+  let depthControl = createDepthControl(uiLayer, floats);
   // The float log sits under the map, and moves into the map only in
   // fullscreen.
   const inspector = document.getElementById('oa-inspector') || uiLayer;
@@ -88,7 +90,19 @@ export function bootCalypso() {
   disposers.push(wireAskFloat(document.getElementById('oa-inspector')));
   disposers.push(wireSources(floats, document.getElementById('oa-inspector')));
   disposers.push(wireProvenance(floats));
-  disposers.push(wireLiveStatus(document.getElementById('oa-live')));
+  // The server bar under the map. New profiles go onto the same float
+  // objects every view holds, then the map, numbers and slider are redrawn.
+  disposers.push(wireLiveStatus(document.getElementById('oa-live'), {
+    onData(updated, checkedAt) {
+      if (destroyed) return;
+      applyLiveFloats(floats, snapshot, updated, checkedAt);
+      mountMap();
+      renderStats(document.getElementById('oa-stats'), floats);
+      depthControl?.remove();
+      depthControl = createDepthControl(uiLayer, floats);
+      dataVersion.value++;
+    },
+  }));
   disposers.push(wireProfile());
 
   // The ten-day cycle animation (a general picture, not one float).

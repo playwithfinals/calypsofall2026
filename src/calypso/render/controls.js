@@ -31,4 +31,5 @@ export function createDepthControl(container, floats) {
   wrap.appendChild(label);
   wrap.appendChild(input);
   container.appendChild(wrap);
+  return wrap;
 }

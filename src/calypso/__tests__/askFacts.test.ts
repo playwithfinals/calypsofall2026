@@ -21,15 +21,15 @@ describe("the model gets the true extremes, not just a sample", () => {
   });
 
   it("puts them in the prompt, and an extreme the sample misses is still there", () => {
-    // Find a float whose warmest reading is NOT one of the sampled rows.
-    const missed = floats.find((f) => {
-      const p = f.depthProfile;
-      const step = Math.max(1, Math.ceil(p.length / 40));
-      const warm = p.reduce((a, b) => (b.temperatureC > a.temperatureC ? b : a));
-      const i = p.indexOf(warm);
-      return i % step !== 0 && i !== p.length - 1;
-    });
-    expect(missed).toBeDefined();
+    // A float whose warmest reading is NOT one of the sampled rows. Built
+    // from a real one, so this test doesn't depend on which floats the
+    // weekly data happens to hold.
+    const base = floats.find((f) => f.depthProfile.length > 80)!;
+    expect(base).toBeDefined();
+    const profile = base.depthProfile.map((r) => ({ ...r }));
+    const hottest = Math.max(...profile.map((r) => r.temperatureC));
+    profile[1] = { ...profile[1]!, temperatureC: Math.round((hottest + 1.234) * 1000) / 1000 };
+    const missed = { ...base, depthProfile: profile };
     const prompt = buildAskMessages(missed as Parameters<typeof buildAskMessages>[0], { wmo: missed!.wmo, question: "warmest?", note: "", history: [] })
       .map((m) => m.content)
       .join("\n");

@@ -34,7 +34,7 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
   switch (key) {
     case 'floats': {
       const lines = [`${n} floats, counted straight from the dataset file the pipeline saved${meta.generatedAt ? ` on ${utcDay(meta.generatedAt)}` : ''}. Each one is shown by its latest profile.`];
-      if (isErddap) lines.push('The pipeline asks for floats that reported in the last 30 days, at most three from each of six ocean regions, so the map covers the whole planet instead of one patch.');
+      if (isErddap) lines.push('The pipeline asks for floats that reported in the last 30 days, at most three from each of six ocean regions and two from the Arctic, so the map covers the whole planet instead of one patch.');
       else if (isGdac) lines.push('On this run the pipeline read a short, fixed list of floats, one per ocean basin, file by file.');
       else if (meta.source === 'bundled reference sample') lines.push('This is the bundled reference sample: real floats, but older ones, used only when no live server answers.');
       return { lines };

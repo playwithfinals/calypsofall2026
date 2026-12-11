@@ -33,7 +33,7 @@
 - [ ] Final checks before GitHub push (desktop, phone, listen, full screen)
 - [x] In Lovable: remove the public read policy on community_questions
 - [ ] Tag a GitHub release and archive it on Zenodo (free DOI to cite in the paper)
-- [ ] Grounding evaluation: ~100 questions over the 18 floats, with vs without float data, score numbers against the dataset
+- [ ] Grounding evaluation: ~100 questions over the 20 floats, with vs without float data, score numbers against the dataset
 - [ ] Updated report (authors, Lovable hosting + Lovable AI, weekly data refresh, removed tour/sound, new figures)
 - [x] Research paper (final IEEE PDF in public/)
 - [x] Data fingerprint shown as a short 8-character check code (plain words, full SHA-256 on hover)
@@ -47,6 +47,8 @@
 - [x] Trimmed: no mic button, no AI float notes (rules only), no scroll fade-in, removed an unused session remark
 - [x] Real figures: Figs. 2-4 drawn in Python (matplotlib + TEOS-10) from the data, redrawn weekly
 - [x] Accuracy: live answers use QC-checked adjusted values; float chart axis says pressure (dbar); Fig. 1 curves are a real float's profile
-- [x] "Servers" panel under the map: live status of ERDDAP, GDAC and the S3 mirror, and a switch for which one live answers use (own NetCDF reader for GDAC files)
+- [x] Server bar under the map: pick ERDDAP, GDAC, the S3 mirror or the weekly snapshot; "Update" reloads every float live from it (own NetCDF reader for GDAC files)
+- [x] Two Arctic floats (Fram Strait / Nansen Basin), 20 floats in all
+- [x] Per-float matplotlib chart in the float log: Θ, S_A and σ₀ against pressure, with mixed-layer depth (de Boyer Montégut et al. 2004)
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)

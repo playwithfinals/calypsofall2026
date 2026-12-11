@@ -17,8 +17,9 @@ export const SERVER_NAMES: Record<ServerId, string> = {
 const ERDDAP = "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv";
 const GDAC = "https://data-argo.ifremer.fr";
 const S3 = "https://argo-gdac-sandbox.s3.amazonaws.com";
-const TIMEOUT_MS = 6000;
-const LOOKBACK_DAYS = 12; // ERDDAP query window: one or two 10-day cycles
+const TIMEOUT_MS = 10000; // GDAC listings for long-lived floats can take several seconds
+const LOOKBACK_DAYS = 12; // ERDDAP query window when we have no profile yet
+const MAX_LOOKBACK_DAYS = 60; // never ask for more than this, to keep queries light
 
 // Small requests used by the status panel to see if each server answers.
 export const PING_URLS: Record<ServerId, string> = {
@@ -90,13 +91,55 @@ export function parseErddapCsv(csv: string): LatestProfile | null {
   return { time: latest.time, lat: latest.lat, lon: latest.lon, readings, fixes };
 }
 
-async function fromErddap(wmo: number, fetchImpl: typeof fetch): Promise<LatestProfile | null> {
-  const start = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const query = `${COLUMNS}&platform_number="${Math.trunc(wmo)}"&time>=${start}T00:00:00Z`;
+// Only rows after `since` (the profile we already have), so a float with
+// nothing new costs one tiny "no rows" reply.
+export function erddapStart(since: string | null, now = Date.now()): string {
+  const floor = now - MAX_LOOKBACK_DAYS * 86_400_000;
+  const t = since ? Date.parse(since) : NaN;
+  const start = Number.isFinite(t) ? Math.max(t, floor) : now - LOOKBACK_DAYS * 86_400_000;
+  return new Date(start).toISOString().replace(/\.\d+Z$/, "Z");
+}
+
+async function fromErddap(
+  wmo: number,
+  since: string | null,
+  fetchImpl: typeof fetch,
+): Promise<LatestProfile | null> {
+  const query = `${COLUMNS}&platform_number="${Math.trunc(wmo)}"&time>${erddapStart(since)}`;
   const res = await fetchImpl(`${ERDDAP}?${encodeURI(query)}`, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  return res.ok ? parseErddapCsv(await res.text()) : null;
+  if (res.status === 404) return null; // ERDDAP's answer for "no matching rows"
+  if (!res.ok) throw new Error(`ERDDAP ${res.status}`);
+  return parseErddapCsv(await res.text());
+}
+
+// One small ERDDAP query for many floats: which of them have a profile
+// newer than the one we hold? Returns the set of those floats (empty if
+// none). Throws if ERDDAP doesn't answer. About 1 s and a few kB, instead
+// of one query per float.
+export async function erddapFloatsWithNewer(
+  held: { wmo: number; time: string }[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<Set<number>> {
+  if (!held.length) return new Set();
+  const since = held.map((f) => erddapStart(f.time)).sort()[0]!;
+  const ids = held.map((f) => Math.trunc(f.wmo)).join("|");
+  const query = `platform_number,time&platform_number=~"(${ids})"&time>${since}&distinct()`;
+  const res = await fetchImpl(`${ERDDAP}?${encodeURI(query).replace(/\|/g, "%7C")}`, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.status === 404) return new Set(); // no rows: nothing new anywhere
+  if (!res.ok) throw new Error(`ERDDAP ${res.status}`);
+  const latestHeld = new Map(held.map((f) => [Math.trunc(f.wmo), Date.parse(f.time)]));
+  const newer = new Set<number>();
+  for (const line of (await res.text()).trim().split("\n").slice(2)) {
+    const [wmo, time] = line.split(",");
+    const w = Number(wmo);
+    const t = Date.parse(time ?? "");
+    if (latestHeld.has(w) && t > latestHeld.get(w)!) newer.add(w);
+  }
+  return newer;
 }
 
 // ---- GDAC files (Ifremer and S3) -----------------------------------------
@@ -163,7 +206,8 @@ async function fromGdac(server: "gdac" | "s3", wmo: number, dac: string, fetchIm
   const dir = `dac/${dac}/${Math.trunc(wmo)}/profiles/`;
   const listUrl = server === "gdac" ? `${GDAC}/${dir}` : `${S3}/?list-type=2&prefix=pub/${dir}`;
   const list = await fetchImpl(listUrl, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!list.ok) return null;
+  if (list.status === 404) return null; // no such float on this server
+  if (!list.ok) throw new Error(`${server} ${list.status}`);
   const text = await list.text();
   const names =
     server === "gdac"
@@ -173,17 +217,20 @@ async function fromGdac(server: "gdac" | "s3", wmo: number, dac: string, fetchIm
   if (!file) return null;
   const url = server === "gdac" ? `${GDAC}/${dir}${file}` : `${S3}/pub/${dir}${file}`;
   const res = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  return res.ok ? parseArgoProfile(await res.arrayBuffer()) : null;
+  if (!res.ok) throw new Error(`${server} ${res.status}`);
+  return parseArgoProfile(await res.arrayBuffer());
 }
 
 // The float's latest profile from one server, or null if it has none.
+// Throws if the server doesn't answer.
 export function fetchLatest(
   server: ServerId,
   wmo: number,
   dac: string | null,
   fetchImpl: typeof fetch = fetch,
+  since: string | null = null,
 ): Promise<LatestProfile | null> {
-  if (server === "erddap") return fromErddap(wmo, fetchImpl);
+  if (server === "erddap") return fromErddap(wmo, since, fetchImpl);
   if (!dac || !/^[a-z]+$/.test(dac)) return Promise.resolve(null);
   return fromGdac(server, wmo, dac, fetchImpl);
 }

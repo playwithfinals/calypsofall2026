@@ -1,8 +1,10 @@
-// Writes a float's note from simple rules on its own numbers. Used when
-// AI notes aren't available.
+// Writes a float's note from simple rules on its own numbers.
 
+// Seawater freezes at about -1.9 C, so "near-freezing" is kept for water
+// below 0 C.
 const TEMP_BANDS = [
-  { max: 5, word: 'properly cold, near-freezing' },
+  { max: 0, word: 'near-freezing' },
+  { max: 5, word: 'very cold' },
   { max: 12, word: 'cold' },
   { max: 20, word: 'mild' },
   { max: 26, word: 'warm' },

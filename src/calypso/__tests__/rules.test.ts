@@ -30,3 +30,13 @@ describe("local field note rules", () => {
     expect(note).not.toContain("drifting since");
   });
 });
+
+describe("temperature words", () => {
+  const note = (t: number) =>
+    generateFieldNote({ wmo: 1, time: "2026-12-08T10:29:03Z", surfaceTempC: t, maxDepthDbar: 1000 });
+  it("calls water near-freezing only below 0 C (seawater freezes near -1.9 C)", () => {
+    expect(note(-1.2)).toContain("near-freezing");
+    expect(note(4.9)).not.toContain("near-freezing");
+    expect(note(4.9)).toContain("very cold");
+  });
+});
