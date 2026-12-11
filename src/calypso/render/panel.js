@@ -58,7 +58,7 @@ export function createInfoPanel(container, floats) {
     // The fallback sample is old (some floats from 2013), so skip the
     // "gone quiet" status for it.
     const statusLine = isLiveDataset
-      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysText} ${float.liveServer ? 'ago' : 'before the data was collected'}</button> · ${status}</div>`
+      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${float.liveServer ? (daysSince < 1 ? 'Today' : `${daysText} ago`) : `${daysText} before the data was collected`}</button> · ${status}</div>`
       : `<div class="oa-panel-row" style="opacity: 0.6">Historical reference profile</div>`;
     panel.innerHTML = `
       <div class="oa-panel-title">Float ${float.wmo}<button type="button" class="oa-panel-close" aria-label="Close the float log" title="Close">×</button></div>

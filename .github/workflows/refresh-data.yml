@@ -1,31 +1,22 @@
-# Takes a fresh snapshot of real Argo floats every day and commits it,
-# so the site stays current without anyone running the pipeline by hand.
-# Lovable builds the site from the lovable-sync branch, so the job starts
-# from that branch (which also holds any edits made in Lovable), commits
-# there, and then brings main up to the same commit.
+# Every morning: fresh Argo data, committed to the repo. The site reads
+# these files from GitHub, so new data is live within minutes, with no
+# republishing in Lovable.
 #
-# Safe by design: it only commits when a live server answered (never the
-# old fallback sample), the data's check code verifies, and the tests and
-# build pass, and at least 15 floats came back. If anything fails, the data
-# on the site simply stays as it was and GitHub emails the repo owner;
-# between runs the map's server bar still loads live profiles. It commits
-# only when the floats changed, so quiet days add nothing to the history.
+#   src/calypso/data/argo_sample.json  the 20 featured floats (pipeline/)
+#   public/data/fleet.json             the fleet dots: one float with good
+#                                      readings per 10-degree square (scripts/)
 #
-# Run it any time from GitHub: Actions > Refresh float data > Run workflow,
-# and pick a server there if one is misbehaving.
+# If a step fails, yesterday's file is kept. Nothing is committed unless
+# the tests and the build pass. Lovable builds from lovable-sync, so the
+# job commits there and then brings main to the same commit.
+# Run it by hand: Actions > Daily data > Run workflow.
 
-name: Refresh float data
+name: Daily data
 
 on:
   schedule:
     - cron: "0 6 * * *" # every day, 06:00 UTC
   workflow_dispatch:
-    inputs:
-      source:
-        description: Which Argo server to use
-        type: choice
-        default: auto
-        options: [auto, erddap, s3, gdac]
 
 permissions:
   contents: write
@@ -49,69 +40,58 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pipeline/requirements.txt
-
-      - name: Install pipeline
-        run: pip install -r pipeline/requirements.txt
-
-      - name: Take a new snapshot
-        working-directory: pipeline
-        run: python build_dataset.py --source "${{ inputs.source || 'auto' }}" --no-fallback
-
-      - name: Check the data's check code
-        working-directory: pipeline
-        run: python fingerprint.py
-
-      - name: Did the floats change?
-        id: diff
-        run: |
-          old=$(git show HEAD:src/calypso/data/argo_sample.json | jq -r .sha256)
-          new=$(jq -r .sha256 src/calypso/data/argo_sample.json)
-          count=$(jq '.floats | length' src/calypso/data/argo_sample.json)
-          if [ "$count" -lt 15 ]; then
-            # A bad week (most regions failed): keep last week's fuller map.
-            echo "::notice::Only $count floats came back; keeping last week's data."
-            git checkout -- src/calypso/data/argo_sample.json
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          elif [ "$old" = "$new" ]; then
-            echo "Same floats as last time; nothing to commit."
-            git checkout -- src/calypso/data/argo_sample.json
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Redraw the figures
-        if: steps.diff.outputs.changed == 'true'
-        working-directory: pipeline
-        run: python make_figures.py
+      - run: pip install -r pipeline/requirements.txt
 
       - uses: oven-sh/setup-bun@v2
-        if: steps.diff.outputs.changed == 'true'
+      - run: bun install --frozen-lockfile
 
-      - name: Test and build with the new data
-        if: steps.diff.outputs.changed == 'true'
+      - name: Featured floats
+        id: featured
+        continue-on-error: true
+        working-directory: pipeline
         run: |
-          bun install --frozen-lockfile
+          python build_dataset.py --source auto --no-fallback
+          python fingerprint.py
+          count=$(jq '.floats | length' ../src/calypso/data/argo_sample.json)
+          if [ "$count" -lt 15 ]; then echo "::warning::Only $count floats came back."; exit 1; fi
+          python make_figures.py
+
+      - name: Keep yesterday's featured floats
+        if: steps.featured.outcome != 'success'
+        run: git checkout -- src/calypso/data/argo_sample.json public/figures
+
+      - name: Fleet
+        id: fleet
+        continue-on-error: true
+        run: bun scripts/build-fleet.ts
+
+      - name: Keep yesterday's fleet
+        if: steps.fleet.outcome != 'success'
+        run: git checkout -- public/data/fleet.json
+
+      - name: Test and build
+        run: |
           bun run test
           bun run build
+          git checkout -- src/routeTree.gen.ts 2>/dev/null || true
 
-      - name: Commit the new snapshot
-        if: steps.diff.outputs.changed == 'true'
+      - name: Commit
         run: |
+          git add src/calypso/data/argo_sample.json public/data/fleet.json public/figures
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/calypso/data/argo_sample.json public/figures
-          src=$(jq -r .source src/calypso/data/argo_sample.json)
-          day=$(jq -r .generated_at src/calypso/data/argo_sample.json)
-          git commit -m "Refresh float data ($day, $src)"
-          # If the branch moved during the run, put this commit on top of it.
+          git commit -m "Daily data ($(date -u +%F))"
           git pull --rebase origin lovable-sync
           git push origin HEAD:lovable-sync
-          # Keep main the same as lovable-sync. If main has commits that
-          # lovable-sync lacks, leave main alone and say so.
           git fetch origin main
           if git merge-base --is-ancestor origin/main HEAD; then
             git push origin HEAD:main
           else
-            echo "::notice::main has commits lovable-sync doesn't; merge them into lovable-sync to publish them."
+            echo "::warning::main has commits lovable-sync doesn't; main was left alone."
           fi
+
+      # Red X in Actions (and an email) only if no new data came at all.
+      - name: Both data steps failed
+        if: steps.featured.outcome != 'success' && steps.fleet.outcome != 'success'
+        run: exit 1

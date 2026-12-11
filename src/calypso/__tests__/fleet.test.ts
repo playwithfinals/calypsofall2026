@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { loadFleetFloat, parseFleetIndex } from "../ask/fleet.server";
-import { validateWmo } from "../fleet.functions";
+import { loadFleetFloat, parseFleetIndex, thinFleet } from "../ask/fleet.server";
+import { validateFleetPick } from "../fleet.functions";
 
 // Real lines from the Argo GDAC's index of this week's profiles, and a
 // real profile file (float 1902111, cycle 89).
@@ -71,37 +71,45 @@ describe("opening a fleet float", () => {
     expect(await loadFleetFloat(1234567, fake as unknown as typeof fetch, now)).toBeNull();
   });
 
-  it("only accepts real float numbers", () => {
-    expect(validateWmo({ wmo: 1902111 })).toBe(1902111);
-    for (const bad of [{ wmo: "x" }, { wmo: 1.5 }, { wmo: -3 }, null, { wmo: 1e12 }]) expect(() => validateWmo(bad)).toThrow();
+  it("opens only a real float's own profile file", () => {
+    const file = "bodc/1902111/profiles/R1902111_089.nc";
+    expect(validateFleetPick({ wmo: 1902111, file })).toEqual({ wmo: 1902111, file });
+    for (const bad of [
+      { wmo: 1902112, file }, // another float's file
+      { wmo: 1902111, file: "../etc/passwd" },
+      { wmo: 1902111, file: "https://evil.example/R1902111_089.nc" },
+      { wmo: 1902111, file: "bodc/1902111/profiles/BR1902111_089.nc" },
+      { wmo: "x", file },
+      null,
+    ]) expect(() => validateFleetPick(bad)).toThrow();
   });
 });
 
-describe("this week's robot records", () => {
-  it("gives a record only to a robot whose newest profile opens", async () => {
+describe("the daily fleet build", () => {
+  it("keeps only floats whose newest profile opens", async () => {
     vi.resetModules();
-    const { getFleetRecords } = await import("../ask/fleet.server");
-    const line = (wmo: number, cycle: number, lat: number, day: string) =>
-      `aoml/${wmo}/profiles/R${wmo}_${String(cycle).padStart(3, "0")}.nc,202612${day}000000,${lat},10,A,846,AO,x`;
+    const { buildFleet } = await import("../ask/fleet.server");
     const rows = [
-      line(4902915, 700, 27.2, "10"), // most dives, but its file won't open
-      line(4902912, 698, 26.6, "10"),
-      line(4903981, 1, 84.2, "09"),
-      line(3902557, 102, -64.5, "08"),
-      ...Array.from({ length: 120 }, (_, i) => line(4900000 + i, 50, 10, "10")),
+      "bodc/1902111/profiles/R1902111_089.nc,20261211085558,49.92,-48.696,A,846,BO,x",
+      "aoml/4902915/profiles/R4902915_700.nc,20261211002920,27.2,-91.06,A,854,AO,x", // all readings flagged bad
+      ...Array.from({ length: 120 }, (_, i) => `aoml/${4900000 + i}/profiles/R${4900000 + i}_001.nc,20261210000000,1,1,A,846,AO,x`),
     ];
     const fake = vi.fn(async (url: string) => {
       if (url.endsWith(".txt")) return new Response(rows.join("\n"));
-      if (url.includes("4902915")) return new Response("", { status: 404 });
+      if (url.includes("4902915")) return new Response(new ArrayBuffer(8)); // unreadable: counts as failed
       return new Response(nc);
     });
-    const r = await getFleetRecords(fake as unknown as typeof fetch, Date.parse("2026-12-12T00:00:00Z"));
-    expect(r.map((x) => [x.value, x.wmo])).toEqual([
-      ["Dive 698", 4902912],
-      ["84.2°N", 4903981],
-      ["64.5°S", 3902557],
-      ["1", 4903981],
-    ]);
-    expect(r[3]!.label).toBe("robot on its first dive");
+    const out = await buildFleet(fake as unknown as typeof fetch, Date.parse("2026-12-12T00:00:00Z"), 4);
+    expect(out.checked).toBe(122);
+    expect(out.floats.some((x) => x.wmo === 4902915)).toBe(false);
+    expect(out.floats.some((x) => x.wmo === 1902111)).toBe(true);
+  });
+});
+
+describe("thinning the map", () => {
+  const f = (wmo: number, lat: number, lon: number, time: string) => ({ wmo, cycle: 1, lat, lon, time, dac: "aoml", file: "" });
+  it("keeps the newest float per 10-degree square", () => {
+    const floats = [f(1, 1, 1, "2026-12-05"), f(2, 2, 2, "2026-12-09"), f(3, 3, 3, "2026-12-01"), f(4, 45, -30, "2026-12-02")];
+    expect(thinFleet(floats).map((x) => x.wmo)).toEqual([2, 4]);
   });
 });

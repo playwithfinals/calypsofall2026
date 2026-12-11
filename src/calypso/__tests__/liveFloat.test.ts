@@ -144,3 +144,17 @@ describe("fail-safe and light on the servers", () => {
 
 });
 
+
+describe("data from GitHub", () => {
+  it("uses a newer, well-formed data file and ignores anything else", async () => {
+    const { useDataFile, getDatasetMeta } = await import("../data/index.js");
+    const now = getDatasetMeta().generatedAt!;
+    const float = { wmo: 1, lat: 0, lon: 0, time: "2026-12-12T00:00:00", pressure_dbar: [5], temperature_c: [20], salinity_psu: [35] };
+    const floats = Array.from({ length: 12 }, (_, i) => ({ ...float, wmo: i + 1 }));
+    expect(useDataFile(null)).toBe(false);
+    expect(useDataFile({ generated_at: "2000-01-01", floats })).toBe(false); // older
+    expect(useDataFile({ generated_at: "2999-01-01", floats: floats.slice(0, 3) })).toBe(false); // too few
+    expect(useDataFile({ generated_at: "2999-01-01", floats: [{ wmo: "x" }, ...floats] })).toBe(false); // malformed
+    expect(getDatasetMeta().generatedAt).toBe(now);
+  });
+});

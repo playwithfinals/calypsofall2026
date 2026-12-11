@@ -3,7 +3,7 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity, zoomTransform } from 'd3-zoom';
 import { effect } from '@preact/signals-core';
 import { theme, tempColor } from '../theme.js';
-import { selectedFloatId, maxDepthFilter } from '../state/store.js';
+import { selectedFloatId } from '../state/store.js';
 import { createTerminatorLayer } from './terminator.js';
 import { bobFor, splash } from '../site/floatLife.js';
 import { getDatasetMeta, snapshotDate } from '../data/index.js';
@@ -45,8 +45,7 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
   svg.appendChild(world);
 
   // Land, lines, labels and float markers are built once per tile. The
-  // effect below only changes marker opacity and the selection ring, so
-  // the depth filter fades instead of cutting.
+  // effect below only changes the selection ring and drift track.
   const labelEls = [];
   const isLive = getDatasetMeta().source.startsWith('live');
   const markersByWmo = []; // one Map<wmo, {g, ring}> per tile
@@ -158,10 +157,9 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
   };
   svg.addEventListener('click', onClick);
 
-  // Runs when the depth filter or the selected float changes. Returns a
-  // disposer so a remount can clean up first.
+  // Runs when the selected float changes. Returns a disposer so a remount
+  // can clean up first.
   const dispose = effect(() => {
-    const depthLimit = maxDepthFilter.value;
     const selected = selectedFloatId.value;
 
     // Only the selected float's drift track is drawn.
@@ -181,14 +179,9 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
     drawRing(selected);
 
     for (const f of floats) {
-      const visible = f.maxDepthDbar <= depthLimit;
       for (const tileMarkers of markersByWmo) {
         const entry = tileMarkers.get(f.wmo);
-        if (!entry) continue; // a fleet float picked from the dots
-        entry.g.style.opacity = visible ? '1' : '0';
-        entry.g.style.pointerEvents = visible ? 'auto' : 'none';
-
-        const shouldRing = visible && f.wmo === selected;
+        const shouldRing = f.wmo === selected;
         // The picked float wobbles on the water (CSS: .is-selected).
         if (shouldRing && !entry.ring) {
           entry.ring = true;
@@ -202,17 +195,9 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
     }
   });
 
-  // Zooms to a spot (used by the robot records), keeping it in view.
-  function focus(lon, lat) {
-    const [x, y] = projection([lon, lat]);
-    const k = 4;
-    select(svg).call(zoomBehavior.transform, zoomIdentity.translate(width / 2 - k * x, height / 2 - k * y).scale(k));
-  }
-
   return {
     svg,
     setFleet,
-    focus,
     dispose: () => {
       dispose();
       clearInterval(terminatorTimer);

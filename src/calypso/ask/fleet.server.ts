@@ -1,7 +1,8 @@
-// Every Argo float that surfaced in the last 7 days, live from the Argo
-// GDAC's own index of this week's updated profiles (one ~270 kB file, refreshed by
-// the GDAC several times a day). Clicking a float loads its newest profile
-// file straight from the GDAC, read with our NetCDF reader.
+// The Argo fleet: every float that surfaced in the last 7 days, from the
+// Argo GDAC's index of this week's profiles. The daily data job
+// (scripts/build-fleet.ts) opens each float's newest profile file and
+// keeps the ones with readings flagged good; tapping a float on the page
+// opens its file again, live (readProfileFile).
 import { parseArgoProfile } from "./argoServers.server";
 import type { FloatData } from "./liveFloat.server";
 
@@ -62,20 +63,18 @@ export async function getFleetFloats(fetchImpl: typeof fetch = fetch, now = Date
   return fleet;
 }
 
-const profiles = new Map<number, { at: number; float: FloatData | null }>();
+const profiles = new Map<string, { at: number; float: FloatData | null }>();
 
-// One float's newest profile, in the same shape as the bundled floats.
-// Null if the float isn't in this week's index or its newest profile has
-// no readings flagged good.
-export async function loadFleetFloat(wmo: number, fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<FloatData | null> {
-  const hit = profiles.get(wmo);
+// One float's profile file (e.g. "bodc/1902111/profiles/R1902111_089.nc"),
+// from the GDAC, or its S3 copy if the GDAC fails. Null if it has no
+// readings flagged good.
+export async function readProfileFile(wmo: number, file: string, fetchImpl: typeof fetch = fetch): Promise<FloatData | null> {
+  const hit = profiles.get(file);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.float;
-  const f = (await getFleetFloats(fetchImpl, now)).floats.find((x) => x.wmo === wmo);
-  if (!f) return null;
   let lastError: unknown = null;
   for (const base of FILE_SERVERS) {
     try {
-      const res = await fetchImpl(base + f.file, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const res = await fetchImpl(base + file, { signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (!res.ok) throw new Error(`${res.status}`);
       const p = parseArgoProfile(await res.arrayBuffer());
       const float: FloatData | null = p
@@ -88,54 +87,57 @@ export async function loadFleetFloat(wmo: number, fetchImpl: typeof fetch = fetc
             maxDepthDbar: p.readings[p.readings.length - 1]!.pressureDbar,
             depthProfile: p.readings,
             trajectory: p.fixes,
-            dac: f.dac,
+            dac: file.split("/")[0]!,
           }
         : null;
-      profiles.set(wmo, { at: Date.now(), float });
+      profiles.set(file, { at: Date.now(), float });
       if (profiles.size > 500) profiles.delete(profiles.keys().next().value!);
       return float;
     } catch (e) {
-      lastError = e; // try the S3 copy
+      lastError = e;
     }
   }
   throw lastError;
 }
 
-// This week's robot records. A robot only holds a record if its newest
-// profile can be opened (has readings flagged good); otherwise the next
-// one in line gets it. Checking also caches the holders' profiles, so a
-// tap opens them at once. Each record tries at most 4 robots.
-export type FleetRecord = { value: string; label: string; wmo: number; lat: number; lon: number };
-let records: { at: number; list: FleetRecord[] } | null = null;
+// A float's newest profile, looked up in this week's index (for "Ask this
+// float"). Null if the float isn't in the index.
+export async function loadFleetFloat(wmo: number, fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<FloatData | null> {
+  const f = (await getFleetFloats(fetchImpl, now)).floats.find((x) => x.wmo === wmo);
+  return f ? readProfileFile(wmo, f.file, fetchImpl) : null;
+}
 
-export async function getFleetRecords(fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<FleetRecord[]> {
-  const { at, floats } = await getFleetFloats(fetchImpl, now);
-  if (records && records.at === at) return records.list;
-  const firstDives = floats.filter((f) => f.cycle <= 1);
-  const lat = (v: number) => `${Math.abs(v).toFixed(1)}\u00b0${v >= 0 ? "N" : "S"}`;
-  const kinds: { order: (a: FleetFloat, b: FleetFloat) => number; value: (f: FleetFloat) => string; label: string }[] = [
-    { order: (a, b) => b.cycle - a.cycle, value: (f) => `Dive ${f.cycle.toLocaleString("en-US")}`, label: "the most dives of any robot this week" },
-    { order: (a, b) => b.lat - a.lat, value: (f) => lat(f.lat), label: "the farthest north a robot came up" },
-    { order: (a, b) => a.lat - b.lat, value: (f) => lat(f.lat), label: "the farthest south a robot came up" },
-  ];
-  const holder = async (candidates: FleetFloat[]) => {
-    for (const f of candidates.slice(0, 4)) {
-      if (await loadFleetFloat(f.wmo, fetchImpl, now).catch(() => null)) return f;
-    }
-    return null;
-  };
-  const found = await Promise.all([
-    ...kinds.map(async (k) => {
-      const f = await holder([...floats].sort(k.order));
-      return f && { value: k.value(f), label: k.label, wmo: f.wmo, lat: f.lat, lon: f.lon };
+// One float per `deg`-degree square of the map (the one that came up
+// last), so the map shows the whole ocean without clutter.
+export function thinFleet(floats: FleetFloat[], deg = 10): FleetFloat[] {
+  const cells = new Map<string, FleetFloat>();
+  for (const f of floats) {
+    const key = `${Math.floor((f.lat + 90) / deg)}:${Math.floor((f.lon + 180) / deg)}`;
+    const prev = cells.get(key);
+    if (!prev || f.time > prev.time) cells.set(key, f);
+  }
+  return [...cells.values()].sort((a, b) => a.wmo - b.wmo);
+}
+
+// For the daily data job: opens every float's newest file (a few at a
+// time) and keeps those with readings flagged good.
+export async function buildFleet(fetchImpl: typeof fetch = fetch, now = Date.now(), workers = 12) {
+  const all = (await getFleetFloats(fetchImpl, now)).floats;
+  const good: FleetFloat[] = [];
+  let next = 0;
+  let failed = 0;
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (next < all.length) {
+        const f = all[next++]!;
+        try {
+          if (await readProfileFile(f.wmo, f.file, fetchImpl)) good.push(f);
+        } catch {
+          failed++;
+        }
+      }
     }),
-    (async () => {
-      const f = await holder([...firstDives].sort((a, b) => b.time.localeCompare(a.time)));
-      const n = firstDives.length;
-      return f && { value: String(n), label: n === 1 ? "robot on its first dive" : "robots on their first dive", wmo: f.wmo, lat: f.lat, lon: f.lon };
-    })(),
-  ]);
-  const list = found.filter((r): r is FleetRecord => r !== null);
-  records = { at, list };
-  return list;
+  );
+  good.sort((a, b) => a.wmo - b.wmo);
+  return { checked: all.length, failed, floats: good };
 }

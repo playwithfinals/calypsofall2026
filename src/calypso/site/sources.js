@@ -131,12 +131,13 @@ export function wireSources(floats, inspector) {
       line.append(f.liveServer ? `Source: ${f.liveServer}, live` : `Source: ${used ? used.name : meta.source}`);
       if (f.dac) line.append(`, processed by ${DACS[f.dac] || f.dac.toUpperCase()}`);
       line.append('. ');
-      const links = [];
+      // The official page first: Euro-Argo's record of the float (its
+      // launch, every dive, all charts and files).
+      const links = [ext(`https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`, 'Full official record (Euro-Argo)')];
       if (meta.source === 'live ERDDAP') {
         links.push(ext(rawReadingsUrl(f), 'Raw measurements'));
       }
       if (f.dac) links.push(ext(`https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/`, 'Data files'));
-      links.push(ext(`https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`, 'Fleet page'));
       links.forEach((a, i) => { if (i) line.append(' · '); line.append(a); });
       row.append(ride, line);
     }));

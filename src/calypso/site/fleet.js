@@ -1,40 +1,34 @@
-import { getFleet, getFleetFloat, getRecords } from '../fleet.functions';
+import { getFleetFloat } from '../fleet.functions';
 import { selectedFloatId } from '../state/store.js';
+import { fetchDataFile } from '../data/remote.js';
 
-// The whole Argo fleet on the map: every float that surfaced in the last
-// 7 days, from the Argo GDAC's own index (via fleet.functions.ts). The line
-// under the map says how many there are. Clicking a dot loads that float's
-// newest profile file from the GDAC and opens it in the float log, like
-// the featured floats.
+// The Argo fleet on the map: one float per 10-degree square, from the
+// floats that surfaced in the last 7 days with readings flagged good
+// (public/data/fleet.json, rebuilt every morning by scripts/build-fleet.ts).
+// Rows are [wmo, lat, lon, day, file]. Tapping a dot opens that float's
+// newest profile, read live from the Argo GDAC; `el` says so while it
+// loads, or if it fails, and is empty otherwise.
 //
 // `floats` is the list the float log, drift replay and sources look floats
-// up in; a loaded fleet float is added to it. `onRows(rows)` hands the
-// fleet to the map. `recordsEl` gets this week's robot records; tapping
-// one calls `focus(lon, lat)` to zoom the map there and opens the float.
-export function wireFleet(el, floats, onRows, { recordsEl = null, focus = () => {} } = {}) {
+// up in; a tapped float is added to it. `onRows(rows)` hands the fleet to
+// the map; `onUpdated(iso)` gets the time the data job made the file.
+export function wireFleet(el, floats, onRows, onUpdated = () => {}) {
   let stopped = false;
-  let count = 0;
+  const files = new Map(); // wmo -> profile file
   const text = (state, msg) => {
     if (!el || stopped) return;
     el.dataset.state = state;
     el.innerHTML = '<span class="oa-live-dot" aria-hidden="true"></span><span class="oa-live-text" role="status"></span>';
     el.querySelector('.oa-live-text').textContent = msg;
   };
-  const idle = () =>
-    text('ok', `${count.toLocaleString('en-US')} Argo floats surfaced in the last 7 days, live from the Argo GDAC. Tap any dot to read its newest profile.`);
+  const clear = () => { if (el && !stopped) el.textContent = ''; };
 
-  text('checking', 'Finding every Argo float that surfaced this week…');
-  getFleet()
-    .then((res) => {
-      if (stopped) return;
-      count = res.floats.length;
-      onRows(res.floats);
-      idle();
-      // The records come second, so the dots never wait for them. If they
-      // fail, the strip just stays empty.
-      getRecords().then((r) => { if (!stopped) showRecords(r.records); }, () => {});
-    })
-    .catch(() => text('down', 'The Argo fleet index didn’t load right now. The featured floats below still work.'));
+  fetchDataFile('public/data/fleet.json', { fallback: '/data/fleet.json' }).then((data) => {
+    if (stopped || !Array.isArray(data?.floats)) return;
+    for (const r of data.floats) files.set(r[0], r[4]);
+    onRows(data.floats);
+    onUpdated(data.generated_at);
+  });
 
   let pending = 0;
   async function pick(wmo) {
@@ -42,10 +36,12 @@ export function wireFleet(el, floats, onRows, { recordsEl = null, focus = () => 
       selectedFloatId.value = wmo;
       return;
     }
+    const file = files.get(wmo);
+    if (!file) return;
     const mine = ++pending;
-    text('checking', `Reading float ${wmo}’s newest profile from the Argo GDAC…`);
+    text('checking', `Opening float ${wmo}’s newest profile from the Argo GDAC…`);
     try {
-      const res = await getFleetFloat({ data: { wmo } });
+      const res = await getFleetFloat({ data: { wmo, file } });
       if (stopped || mine !== pending) return;
       if ('error' in res) {
         text('down', res.error);
@@ -53,41 +49,10 @@ export function wireFleet(el, floats, onRows, { recordsEl = null, focus = () => 
       }
       floats.push({ ...res.float, liveServer: 'Argo GDAC (Ifremer)' });
       selectedFloatId.value = wmo;
-      idle();
+      clear();
     } catch {
-      if (mine === pending) text('down', `Couldn’t load float ${wmo} right now. Try again in a moment.`);
+      if (mine === pending) text('down', `Couldn’t open float ${wmo} right now. Try again in a moment.`);
     }
-  }
-
-  // Each record: { value, label, wmo, lat, lon }, from the server.
-  function showRecords(records) {
-    if (!recordsEl || !records?.length) return;
-    const head = document.createElement('p');
-    head.className = 'oa-records-head';
-    head.textContent = 'This week\u2019s robot records';
-    const list = document.createElement('div');
-    list.className = 'oa-records-list';
-    for (const { value, label, wmo, lat, lon } of records) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'oa-record';
-      const v = document.createElement('span');
-      v.className = 'oa-record-value';
-      v.textContent = value;
-      const l = document.createElement('span');
-      l.className = 'oa-record-label';
-      l.textContent = label;
-      const w = document.createElement('span');
-      w.className = 'oa-record-float';
-      w.textContent = `Float ${wmo} \u2192`;
-      b.append(v, l, w);
-      b.addEventListener('click', () => {
-        focus(lon, lat);
-        pick(wmo);
-      });
-      list.appendChild(b);
-    }
-    recordsEl.replaceChildren(head, list);
   }
 
   return {
@@ -95,7 +60,6 @@ export function wireFleet(el, floats, onRows, { recordsEl = null, focus = () => 
     dispose: () => {
       stopped = true;
       if (el) el.textContent = '';
-      if (recordsEl) recordsEl.textContent = '';
     },
   };
 }

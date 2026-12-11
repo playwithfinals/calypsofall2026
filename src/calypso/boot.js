@@ -1,9 +1,9 @@
 // Starts everything on the page (markup is in src/routes/index.tsx).
 // Returns a cleanup function that removes listeners and timers.
 import { createMap } from './render/map.js';
-import { createDepthControl } from './render/controls.js';
 import { createInfoPanel } from './render/panel.js';
-import { loadArgoFloats, getDatasetMeta } from './data/index.js';
+import { loadArgoFloats, getDatasetMeta, useDataFile } from './data/index.js';
+import { fetchDataFile } from './data/remote.js';
 import { wireThresholdNav } from './site/threshold.js';
 import { wireFullscreen, onFullscreenChange } from './site/fullscreen.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
@@ -14,10 +14,25 @@ import { wireListen } from './site/listen.js';
 import { wireCycleAnim } from './site/cycleAnim.js';
 import { wireSources } from './site/sources.js';
 import { wireFleet } from './site/fleet.js';
+import { wireUpdated } from './site/updated.js';
 import { wireProfile } from './site/profile.js';
 import { wireProvenance } from './site/provenance.js';
 
 export function bootCalypso() {
+  // First the newest data file from GitHub (if it answers within 3 s),
+  // then everything else.
+  let stop = null;
+  let cancelled = false;
+  fetchDataFile('src/calypso/data/argo_sample.json')
+    .then((file) => file && useDataFile(file))
+    .finally(() => { if (!cancelled) stop = start(); });
+  return () => {
+    cancelled = true;
+    stop?.();
+  };
+}
+
+function start() {
   const disposers = [];
   const appended = [];
   const mountInto = (id, el) => {
@@ -36,8 +51,7 @@ export function bootCalypso() {
     const meta = getDatasetMeta();
     const statusEl = document.getElementById('oa-data-status');
     if (statusEl) {
-      const dateStr = meta.generatedAt ? ` (generated ${meta.generatedAt})` : '';
-      statusEl.textContent = `On this page: ${meta.floatCount} floats from ${meta.source}${dateStr}.`;
+      statusEl.textContent = `On this page: ${meta.floatCount} featured floats from ${meta.source}.`;
     }
   }
 
@@ -53,7 +67,6 @@ export function bootCalypso() {
   const floats = [...featured];
   let fleetRows = null;
   let setFleetOnMap = null;
-  let focusMap = null;
 
   let currentDispose = null;
   let destroyed = false;
@@ -70,30 +83,24 @@ export function bootCalypso() {
     loading.textContent = 'Casting nets\u2026';
     container.appendChild(loading);
 
-    createMap(container, featured, { onFleetPick: (wmo) => fleet.pick(wmo) }).then(({ dispose, setFleet, focus }) => {
+    createMap(container, featured, { onFleetPick: (wmo) => fleet.pick(wmo) }).then(({ dispose, setFleet }) => {
       if (destroyed) { dispose(); return; }
       currentDispose = dispose;
       setFleetOnMap = setFleet;
-      focusMap = focus;
       if (fleetRows) setFleet(fleetRows);
       loading.remove();
     });
   }
 
-  // The whole fleet, live: the line under the map, and dots on the map.
+  // The fleet's dots on the map (site/fleet.js).
   const fleet = wireFleet(document.getElementById('oa-live'), floats, (rows) => {
     fleetRows = rows;
     setFleetOnMap?.(rows);
-  }, {
-    recordsEl: document.getElementById('oa-records'),
-    focus: (lon, lat) => focusMap?.(lon, lat),
-  });
+  }, (iso) => disposers.push(wireUpdated(document.getElementById('oa-updated'), iso)));
   disposers.push(fleet.dispose);
 
   mountMap();
   renderStats(document.getElementById('oa-stats'), featured);
-  // Controls and the float log go in the overlay layer, not the map.
-  createDepthControl(uiLayer, featured);
   // The float log sits under the map, and moves into the map only in
   // fullscreen.
   const inspector = document.getElementById('oa-inspector') || uiLayer;
