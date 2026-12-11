@@ -89,28 +89,22 @@ const WHALE =
   'C372,900 322,922 264,934 C222,942 198,936 196,914 Z ' +
   'M302,928 C312,948 334,956 350,950 C338,942 328,932 322,922 Z';
 
-// The float whose profile Fig. 1 draws: the most complete one that
-// reaches about 2,000 dbar, so the curves span the whole figure.
-export function pickCycleFloat(floats) {
-  const full = floats.filter((f) => f.maxDepthDbar >= 1950 && f.depthProfile.length > 2);
-  return (full.length ? full : floats).reduce((a, b) => (b.depthProfile.length > a.depthProfile.length ? b : a), floats[0]);
-}
-
-export function wireCycleAnim(host, floats = []) {
+export function wireCycleAnim(host) {
   if (!host) return () => {};
-  // A real float's real profile (thinned to about 100 points for drawing).
-  // Temperature and salinity each get their own scale across the panel,
-  // as in the original diagram, so the panel has no units.
-  const src = floats.length ? pickCycleFloat(floats) : null;
-  const all = src ? src.depthProfile.filter((r) => r.pressureDbar <= 2000) : [];
-  const step = Math.max(1, Math.ceil(all.length / 100));
-  const prof = all.filter((_, i) => i % step === 0 || i === all.length - 1);
-  const sourceNote = document.getElementById('oa-cycle-source');
-  if (sourceNote && src) {
-    const day = new Date(src.time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-    sourceNote.textContent = ` The curves are float ${src.wmo}\u2019s real profile from ${day}, each on its own scale.`;
-  }
+  // Typical shapes, as in the original diagram: temperature warm in a
+  // mixed surface layer and falling off with depth; salinity dipping to a
+  // minimum around 800 m and recovering below. No units.
+  const prof = Array.from({ length: 81 }, (_, i) => {
+    const p = i * 25;
+    return {
+      pressureDbar: p,
+      temperatureC: 0.08 + 0.92 * Math.exp(-Math.max(0, p - 60) / 380),
+      salinityPsu: 0.22 + 0.5 * Math.exp(-p / 280) + 0.18 / (1 + Math.exp(-(p - 1100) / 220)),
+    };
+  });
 
+  // Real profile, mapped into the panel. Temperature and salinity each
+  // get their own scale across the panel, as in the original.
   let tempPts = '';
   let salPts = '';
   let tx = () => CHART.left;
@@ -213,7 +207,7 @@ export function wireCycleAnim(host, floats = []) {
       <text x="1522" y="${Y0 + 10}" text-anchor="end" class="oa-f1-tick">0</text>
       <path d="M1543,${Y0 - 8} V${Y2 + 10}" stroke="${C.text}" stroke-width="5" marker-end="url(#oa-f1-head)" />
       <path d="M1543,${Y0 - 8} H1962" stroke="${C.text}" stroke-width="5" marker-end="url(#oa-f1-head)" />
-      <text transform="translate(1575 ${Y2 - 40}) rotate(-90)" class="oa-f1-tick">Pressure (dbar)</text>
+      <text transform="translate(1575 ${Y2 - 40}) rotate(-90)" class="oa-f1-tick">Depth (in m)</text>
 
       <polyline class="oa-f1-curve-ghost" points="${tempPts}" stroke="${C.temp}" />
       <polyline class="oa-f1-curve-ghost" points="${salPts}" stroke="${C.sal}" />

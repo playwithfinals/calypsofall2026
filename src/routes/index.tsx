@@ -264,7 +264,6 @@ function CalypsoPage() {
             <figcaption>
               The ten-day loop. As the float rises it measures temperature and salinity, drawn in on
               the right. Based on the Argo cycle diagram by Thomas Haessig.
-              <span id="oa-cycle-source"></span>
               <span className="oa-phone-only"> Swipe the figure sideways to see all of it.</span>
             </figcaption>
           </figure>

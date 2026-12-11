@@ -92,7 +92,7 @@ export function bootCalypso() {
   disposers.push(wireProfile());
 
   // The ten-day cycle animation (a general picture, not one float).
-  disposers.push(wireCycleAnim(document.getElementById('oa-cycle-anim'), floats));
+  disposers.push(wireCycleAnim(document.getElementById('oa-cycle-anim')));
   const offPanelFs = onFullscreenChange(placePanel);
   disposers.push(offPanelFs);
 
