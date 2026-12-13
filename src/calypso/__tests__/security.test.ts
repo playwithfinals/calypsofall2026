@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { needsReview, validateAskInput } from "../ask/askValidation";
-import { allowRequest, clientKey, resetRateLimits } from "../ask/rateLimit.server";
+import { allowRequest, askLimitError, clientKey, resetRateLimits } from "../ask/rateLimit.server";
 import { buildAskMessages } from "../ask/askFloat.server";
 import { loadArgoFloats } from "../data/index.js";
 import { SECURITY_HEADERS, withSecurityHeaders } from "../../lib/security-headers";
@@ -72,6 +72,27 @@ describe("saved question moderation", () => {
 
 describe("rate limiting", () => {
   beforeEach(() => resetRateLimits());
+
+  it("blocks a visitor's fourth question within a minute", () => {
+    for (let i = 0; i < 3; i++) expect(askLimitError("ip", "blue-otter-42", 1000)).toBeNull();
+    expect(askLimitError("ip", "blue-otter-42", 1000)).toContain("Give it a minute");
+  });
+
+  it("blocks the eleventh question site-wide within a minute", () => {
+    for (let i = 0; i < 10; i++) expect(askLimitError(`ip-${i}`, "blue-otter-42", 1000)).toBeNull();
+    expect(askLimitError("ip-11", "blue-otter-42", 1000)).toContain("Give it a minute");
+  });
+
+  it("blocks a visit's sixth question even across minute windows", () => {
+    for (let i = 0; i < 5; i++) expect(askLimitError("ip", "blue-otter-42", 1000 + i * 60_001)).toBeNull();
+    expect(askLimitError("ip", "blue-otter-42", 400_000)).toContain("5-question limit");
+    expect(askLimitError("ip", "red-seal-23", 500_000)).toBeNull();
+  });
+
+  it("does not bypass the visit limit by omitting the tag", () => {
+    for (let i = 0; i < 5; i++) expect(askLimitError("ip", null, 1000 + i * 60_001)).toBeNull();
+    expect(askLimitError("ip", undefined, 400_000)).toContain("5-question limit");
+  });
 
   it("allows up to the limit in a window, then blocks, then resets", () => {
     const t = 1_000_000;

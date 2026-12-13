@@ -30,6 +30,10 @@
 
 ## Next
 
+- [x] Apply and verify AI burst/visit limits and the map frame gap fix
+- [x] Switch the float assistant to Claude only
+- [ ] Verify a live Claude answer after AI credits are replenished (test currently returns out-of-AI-credits)
+
 - [ ] Final checks before GitHub push (desktop, phone, listen, full screen)
 - [x] In Lovable: remove the public read policy on community_questions
 - [ ] Tag a GitHub release and archive it on Zenodo (free DOI to cite in the paper)

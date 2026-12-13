@@ -1,6 +1,4 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { streamText } from "ai";
-import { createLovableAiGatewayRunIdFetch } from "./run-id.server";
+import { GatewayError, streamMessage } from "@lovable.dev/ai-gateway";
 import { loadBundled } from "../data/bundled.js";
 import { loadArgoFloats } from "../data/index.js";
 import { generateFieldNote } from "../notes/fieldNotes.js";
@@ -10,8 +8,7 @@ import { loadFleetFloat } from "./fleet.server";
 import { depthTable, median, wholeLife, type WholeLife } from "./wholeLife.server";
 import { mixedLayerDepth, salinityMinimum, thermocline, valueAt } from "../site/profileFeatures.js";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1";
-const MODEL = "openai/gpt-6-astra";
+const MODEL = "anthropic/claude-haiku-5-5";
 
 // `basis`: what the answer was worked out from, shown under it.
 export type AskResult = { answer: string; basis: string } | { error: string };
@@ -172,6 +169,7 @@ ${rows}`;
 }
 
 function statusOf(err: unknown): number | undefined {
+  if (err instanceof GatewayError) return err.httpStatus;
   const e = err as { statusCode?: number; status?: number; cause?: { statusCode?: number } };
   return e?.statusCode ?? e?.status ?? e?.cause?.statusCode;
 }
@@ -208,10 +206,7 @@ export function buildAskMessages(
 
 export async function askAboutFloat(
   input: AskInput,
-  apiKey: string | undefined,
-  signal?: AbortSignal,
 ): Promise<AskResult> {
-  if (!apiKey) return { error: "Asking questions isn't set up on this copy of the site yet." };
   loadBundled();
   const bundled = (loadArgoFloats() as Float[]).find((f: Float) => f.wmo === input.wmo);
   let float: Float;
@@ -243,35 +238,23 @@ export async function askAboutFloat(
       : null;
   const basis = `Worked out from the dive of ${float.time.slice(0, 10)}${life && life.dives.length > 1 ? ` and all ${life.dives.length} good dives since ${life.dives[0]!.time.slice(0, 4)}` : ""}. An AI wrote this, so check what matters.`;
 
-  const runIdFetch = createLovableAiGatewayRunIdFetch();
-  const provider = createOpenAI({
-    baseURL: GATEWAY,
-    apiKey,
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    fetch: runIdFetch.fetch,
-  });
-
   const messages = buildAskMessages(float, input, dataNote, life);
 
   try {
-    const result = streamText({
-      model: provider.responses(MODEL),
-      instructions: INSTRUCTIONS,
+    const result = await streamMessage({
+      model: MODEL,
+      system: INSTRUCTIONS,
       messages,
-      ...(signal ? { abortSignal: signal } : {}),
-      maxRetries: 0,
-      maxOutputTokens: 2000, // caps cost; a long answer plus low-effort reasoning fits
-      providerOptions: {
-        openai: {
-          store: false,
-          forceReasoning: true,
-          reasoningEffort: "low",
-          reasoningSummary: "auto",
-          include: ["reasoning.encrypted_content"],
-        },
-      },
+      max_tokens: 2000, // preserve the existing answer budget
+      thinking: { type: "disabled" },
     });
-    const text = (await result.text).trim();
+    let output = "";
+    for await (const event of result) {
+      if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+        output += event.delta.text;
+      }
+    }
+    const text = output.trim();
     if (!text) return { error: "No answer came back for that one. Try asking it a different way." };
     return { answer: stripEmDashes(text), basis };
   } catch (err) {
