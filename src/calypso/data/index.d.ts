@@ -1,6 +1,5 @@
 export function loadArgoFloats(): unknown[];
 export function useDataFile(next: unknown): boolean;
-export function snapshotDate(): Date;
 export function getDatasetMeta(): {
   source: string;
   generatedAt: string | null;

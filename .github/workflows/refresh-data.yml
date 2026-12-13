@@ -1,57 +1,92 @@
-# Every morning: fresh Argo data, committed to the repo. The site reads
-# these files from GitHub, so new data is live within minutes, with no
-# republishing in Lovable.
+# Every night at 11:59 pm in India: fresh Argo data, committed to the repo. The
+# site reads these files from GitHub, so new data is live within minutes, with
+# no republishing in Lovable. It is meant to run for years without anyone.
 #
-#   src/calypso/data/argo_sample.json  the 100 floats on the map, picked by
-#                                      scripts/build-floats.ts
+#   src/calypso/data/argo_sample.json  the 100 floats on the map, kept up to date
+#                                      by scripts/build-floats.ts
+#   public/data/history.json           where the same floats were in earlier months
 #
-# If that step fails, yesterday's file is kept. Nothing is committed unless
-# the tests and the build pass. Lovable builds from lovable-sync, so the
-# job commits there and then brings main to the same commit.
+# If Argo can't be read, it waits and tries again; if it still can't,
+# yesterday's files stay and the run shows as failed. Nothing is committed unless
+# the tests and the build pass. Lovable builds from lovable-sync, so the job
+# commits there and then brings main to the same commit.
 # Run it by hand: Actions > Daily data > Run workflow.
 
 name: Daily data
 
 on:
   schedule:
-    - cron: "0 6 * * *" # every day, 06:00 UTC
+    # GitHub's clock is UTC, and it may start a run late or skip it. The second
+    # time is a spare: it does nothing if the first one has just worked.
+    - cron: "29 18 * * *" # 11:59 pm in India
+    - cron: "29 21 * * *" # 2:59 am in India
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write # to keep this schedule switched on
 
 concurrency:
   group: refresh-data
   cancel-in-progress: false
 
 jobs:
-  refresh:
+  due:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # GitHub switches schedules off after 60 days without activity in the
+      # repo. The nightly commits should prevent that; this makes sure.
+      - name: Keep the schedule on
+        continue-on-error: true
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/refresh-data.yml/enable"
+
+      # If this check itself fails, the update runs.
+      - id: due
+        run: |
+          since=$(date -u -d "6 hours ago" +%FT%TZ)
+          messages=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=lovable-sync&since=$since" --jq '.[].commit.message' || true)
+          if [ "${{ github.event.schedule }}" = "29 21 * * *" ] && grep -q "^Daily data (" <<< "$messages"; then
+            echo "Tonight's data is already in."
+          else
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+  refresh:
+    needs: due
+    if: needs.due.outputs.run == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           ref: lovable-sync
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pipeline/requirements.txt
-      - run: pip install -r pipeline/requirements.txt
-
+      # A fixed version, so a new release can't break a night's update.
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile || (sleep 60 && bun install --frozen-lockfile)
 
-      # Writes nothing unless it has 100 complete floats; a failure here
-      # stops the job (red X and an email) and the site keeps yesterday's data.
+      # Writes nothing unless it has 100 complete floats.
       - name: 100 floats
         run: |
-          bun scripts/build-floats.ts
-          python pipeline/fingerprint.py --stamp
-          python pipeline/fingerprint.py
-          python pipeline/make_figures.py
+          for wait in 300 900 1800 0; do
+            if bun scripts/build-floats.ts; then break; fi
+            if [ "$wait" = 0 ]; then exit 1; fi
+            echo "Argo didn't answer; trying again in $wait seconds."
+            sleep "$wait"
+          done
+          python3 pipeline/fingerprint.py --stamp
+          python3 pipeline/fingerprint.py
+
+      # Where those same floats were in earlier months (the date button).
+      - name: History
+        run: bun scripts/build-history.ts
 
       - name: Test and build
         run: |
@@ -61,7 +96,7 @@ jobs:
 
       - name: Commit
         run: |
-          git add src/calypso/data/argo_sample.json public/figures
+          git add src/calypso/data/argo_sample.json public/data/history.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

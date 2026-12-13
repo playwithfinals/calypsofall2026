@@ -58,6 +58,5 @@ export function wireListen() {
   });
   mo.observe(document.body, { childList: true, subtree: true, characterData: true });
   scan();
-  window.addEventListener('calypso:view', stop); // quiet when you change page
-  return () => { mo.disconnect(); window.removeEventListener('calypso:view', stop); stop(); };
+  return () => { mo.disconnect(); stop(); };
 }

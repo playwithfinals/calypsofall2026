@@ -3,8 +3,7 @@ import { selectedFloatId } from '../state/store.js';
 import { theme } from '../theme.js';
 import { generateFieldNote } from '../notes/fieldNotes.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
-import { getDatasetMeta, snapshotDate } from '../data/index.js';
-import { temperatureChart, salinityChart, wireProfileCharts } from '../site/profileCharts.js';
+import { getDatasetMeta } from '../data/index.js';
 
 // float.time goes into innerHTML below, so escape it to be safe.
 function escapeHtml(str) {
@@ -27,20 +26,17 @@ export function createInfoPanel(container, floats) {
   });
 
   let typeTimer = null;
-  let unwireCharts = null;
 
   const dispose = effect(() => {
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
     clearInterval(typeTimer);
-    unwireCharts?.();
-    unwireCharts = null;
 
     if (!float) {
       panel.hidden = true;
       return;
     }
     panel.hidden = false;
-    const { daysSince, status } = getFleetStatus(float, snapshotDate());
+    const { daysSince, status } = getFleetStatus(float, new Date());
     // One format for each number everywhere on the page: 6.2°C, 1,176 dbar, Nov 12, 2026.
     const depth = Math.round(float.maxDepthDbar).toLocaleString('en-US');
     const day = new Date(float.time.slice(0, 10) + 'T00:00:00Z');
@@ -54,8 +50,8 @@ export function createInfoPanel(container, floats) {
       : theme.warm;
     // The fallback sample is old (some floats from 2013), so skip the
     // "gone quiet" status for it.
-    const statusLine = isLiveDataset
-      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysText} before the data was collected</button> · ${status}</div>`
+    const statusLine = float.past ? '<div class="oa-panel-row">From the Argo archive</div>' : isLiveDataset
+      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysSince < 1 ? 'Today' : `${daysText} ago`}</button> · ${status}</div>`
       : `<div class="oa-panel-row" style="opacity: 0.6">Historical reference profile</div>`;
     panel.innerHTML = `
       <div class="oa-panel-title">Float ${float.wmo}<button type="button" class="oa-panel-close" aria-label="Close the float log" title="Close">×</button></div>
@@ -63,22 +59,15 @@ export function createInfoPanel(container, floats) {
       <div class="oa-panel-row">Deepest reading: <button type="button" class="oa-how" data-how="depth" aria-haspopup="dialog" aria-expanded="false">${depth} dbar</button> <span class="oa-panel-aside">(about ${depth} m)</span></div>
       <div class="oa-panel-row">Measured on: <button type="button" class="oa-how" data-how="time" aria-haspopup="dialog" aria-expanded="false">${dayText}</button></div>
       ${statusLine}
-      <div class="oa-panel-chart-label">Temperature</div>
-      ${temperatureChart(float.depthProfile)}
-      <div class="oa-panel-chart-label">Salinity <span class="oa-panel-chart-note">PSU: about grams of salt per kg of water</span></div>
-      ${salinityChart(float.depthProfile)}
       <div class="oa-field-note" id="oa-field-note">\u2026</div>
       <div class="oa-note-source">Written by simple rules from this float\u2019s own numbers</div>
     `;
-
-    unwireCharts = wireProfileCharts(panel, float.depthProfile);
 
     const noteEl = panel.querySelector('#oa-field-note');
     if (noteEl) typeTimer = typewrite(noteEl, generateFieldNote(float));
   });
   return () => {
     dispose();
-    unwireCharts?.();
     clearInterval(typeTimer);
   };
 }

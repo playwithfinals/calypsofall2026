@@ -19,7 +19,10 @@ export const requestFloatAnswer = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const request = getRequest();
     // 8 questions a minute per visitor, 120 a minute for the whole site.
-    if (!allowRequest(`ask:${clientKey(request)}`, 8, 60_000) || !allowRequest("ask:all", 120, 60_000)) {
+    if (
+      !allowRequest(`ask:${clientKey(request)}`, 8, 60_000) ||
+      !allowRequest("ask:all", 120, 60_000)
+    ) {
       return { error: "That's a lot of questions at once. Give it a minute and try again." };
     }
     const res = await askAboutFloat(data, process.env["LOVABLE_API_KEY"], request?.signal);
@@ -34,7 +37,9 @@ export const requestFloatAnswer = createServerFn({ method: "POST" })
       const who = { session_tag: data.session ?? null, display_name: data.name ?? null };
       // session_tag and display_name are newer columns; if the table doesn't
       // have them yet, save the question without them.
-      let { error } = await supabaseAdmin.from("community_questions").insert({ ...row, ...who } as typeof row);
+      let { error } = await supabaseAdmin
+        .from("community_questions")
+        .insert({ ...row, ...who } as typeof row);
       if (error) ({ error } = await supabaseAdmin.from("community_questions").insert(row));
       saved = !error && isPublic;
     } catch {

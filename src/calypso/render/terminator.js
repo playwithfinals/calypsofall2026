@@ -31,6 +31,7 @@ export function createTerminatorLayer(tile, projection) {
   fill.setAttribute('fill', theme.ink);
   fill.setAttribute('fill-opacity', '0.12');
   fill.setAttribute('stroke', 'none');
+  fill.setAttribute('class', 'oa-daynight');
   tile.appendChild(fill);
 
   const line = document.createElementNS(NS, 'path');
@@ -39,6 +40,7 @@ export function createTerminatorLayer(tile, projection) {
   line.setAttribute('stroke-width', '1.2');
   line.setAttribute('stroke-dasharray', '4 2');
   line.setAttribute('opacity', '0.75');
+  line.setAttribute('class', 'oa-daynight');
   tile.appendChild(line);
 
   return function update() {

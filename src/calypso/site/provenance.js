@@ -1,6 +1,6 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
-import { getDatasetMeta, snapshotDate } from '../data/index.js';
+import { getDatasetMeta } from '../data/index.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
 import { SERVERS, rawReadingsUrl } from './sources.js';
 import { onFullscreenChange } from './fullscreen.js';
@@ -32,7 +32,7 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
   switch (key) {
     case 'floats': {
       const lines = [`${n} floats, counted straight from the dataset file the pipeline saved${meta.generatedAt ? ` on ${utcDay(meta.generatedAt)}` : ''}. Each one is shown by its latest profile.`];
-      lines.push('The pipeline opens the newest file of every float that surfaced in the last 7 days, keeps the complete profiles (from within 10 dbar of the surface down to at least 1,900), and picks floats as far apart as possible, so the map covers the whole ocean.');
+      lines.push(`The pipeline opens the newest file of every float that surfaced in the last 7 days, keeps the complete profiles (from within 10 dbar of the surface down to at least 1,900), and picks ${n} of them by chance, whatever their position. So where Argo has many floats, the map does too.`);
       return { lines };
     }
     case 'deepest': {
@@ -106,8 +106,8 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
         : `${daysSince} whole ${daysSince === 1 ? 'day' : 'days'} passed`;
       return {
         lines: [
-          `${passed} between this profile, at ${utcClock(float.time)} UTC on ${utcDay(float.time)}, and the moment the data on this page was collected${meta.generatedAt ? ` (${utcDay(meta.generatedAt)})` : ''}.`,
-          'A float comes up about every 10 days, so up to 15 days counts as on schedule, up to 30 as overdue, and anything longer as gone quiet. It is measured from the data snapshot, not today, so it stays true.',
+          `${passed} between this profile, at ${utcClock(float.time)} UTC on ${utcDay(float.time)}, and now.`,
+          'A float comes up about every 10 days, so up to 15 days counts as on schedule, up to 30 as overdue, and anything longer as gone quiet.',
         ],
       };
     }
@@ -159,7 +159,7 @@ export function wireProvenance(floats) {
     const key = btn.dataset.how;
     const float = FLOAT_KEYS.has(key) ? floats.find((f) => f.wmo === selectedFloatId.value) : null;
     if (FLOAT_KEYS.has(key) && !float) return;
-    const said = explain(key, { floats, meta, float, now: snapshotDate() });
+    const said = explain(key, { floats, meta, float, now: new Date() });
     if (!said) return;
 
     close(false);
@@ -173,7 +173,7 @@ export function wireProvenance(floats) {
     });
     const foot = document.createElement('p');
     foot.className = 'oa-how-pop-foot';
-    foot.append(`From ${used ? used.name : meta.source}${meta.generatedAt ? `, saved ${utcDay(meta.generatedAt)}` : ''}.`);
+    foot.append(`From ${used ? used.name : meta.source}${float?.past ? ', read from the archive just now' : float?.live ? ', read straight from Argo just now' : meta.generatedAt ? `, saved ${utcDay(meta.generatedAt)}` : ''}.`);
     const links = [];
     if (float) links.push({ href: rawReadingsUrl(float), text: 'Raw readings' });
     if (said.link) links.push(said.link);

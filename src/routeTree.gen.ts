@@ -9,152 +9,68 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SiteRouteImport } from './routes/_site'
-import { Route as SiteIndexRouteImport } from './routes/_site.index'
-import { Route as SiteHowRouteImport } from './routes/_site.how'
-import { Route as SiteMapRouteImport } from './routes/_site.map'
-import { Route as SiteMethodsRouteImport } from './routes/_site.methods'
-import { Route as SiteWhyRouteImport } from './routes/_site.why'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as DataRouteImport } from './routes/data'
 
-const SiteRoute = SiteRouteImport.update({
-  id: '/_site',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SiteIndexRoute = SiteIndexRouteImport.update({
+const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => SiteRoute,
+  getParentRoute: () => rootRouteImport,
 } as any)
-const SiteHowRoute = SiteHowRouteImport.update({
-  id: '/how',
-  path: '/how',
-  getParentRoute: () => SiteRoute,
-} as any)
-const SiteMapRoute = SiteMapRouteImport.update({
-  id: '/map',
-  path: '/map',
-  getParentRoute: () => SiteRoute,
-} as any)
-const SiteMethodsRoute = SiteMethodsRouteImport.update({
-  id: '/methods',
-  path: '/methods',
-  getParentRoute: () => SiteRoute,
-} as any)
-const SiteWhyRoute = SiteWhyRouteImport.update({
-  id: '/why',
-  path: '/why',
-  getParentRoute: () => SiteRoute,
+const DataRoute = DataRouteImport.update({
+  id: '/data',
+  path: '/data',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof SiteIndexRoute
-  '/how': typeof SiteHowRoute
-  '/map': typeof SiteMapRoute
-  '/methods': typeof SiteMethodsRoute
-  '/why': typeof SiteWhyRoute
+  '/': typeof IndexRoute
+  '/data': typeof DataRoute
 }
 export interface FileRoutesByTo {
-  '/how': typeof SiteHowRoute
-  '/map': typeof SiteMapRoute
-  '/methods': typeof SiteMethodsRoute
-  '/why': typeof SiteWhyRoute
-  '/': typeof SiteIndexRoute
+  '/': typeof IndexRoute
+  '/data': typeof DataRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/_site': typeof SiteRouteWithChildren
-  '/_site/how': typeof SiteHowRoute
-  '/_site/map': typeof SiteMapRoute
-  '/_site/methods': typeof SiteMethodsRoute
-  '/_site/why': typeof SiteWhyRoute
-  '/_site/': typeof SiteIndexRoute
+  '/': typeof IndexRoute
+  '/data': typeof DataRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/how' | '/map' | '/methods' | '/why'
+  fullPaths: '/' | '/data'
   fileRoutesByTo: FileRoutesByTo
-  to: '/how' | '/map' | '/methods' | '/why' | '/'
-  id:
-    | '__root__'
-    | '/_site'
-    | '/_site/how'
-    | '/_site/map'
-    | '/_site/methods'
-    | '/_site/why'
-    | '/_site/'
+  to: '/' | '/data'
+  id: '__root__' | '/' | '/data'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  SiteRoute: typeof SiteRouteWithChildren
+  IndexRoute: typeof IndexRoute
+  DataRoute: typeof DataRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/_site': {
-      id: '/_site'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof SiteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_site/': {
-      id: '/_site/'
+    '/': {
+      id: '/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof SiteIndexRouteImport
-      parentRoute: typeof SiteRoute
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_site/how': {
-      id: '/_site/how'
-      path: '/how'
-      fullPath: '/how'
-      preLoaderRoute: typeof SiteHowRouteImport
-      parentRoute: typeof SiteRoute
-    }
-    '/_site/map': {
-      id: '/_site/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof SiteMapRouteImport
-      parentRoute: typeof SiteRoute
-    }
-    '/_site/methods': {
-      id: '/_site/methods'
-      path: '/methods'
-      fullPath: '/methods'
-      preLoaderRoute: typeof SiteMethodsRouteImport
-      parentRoute: typeof SiteRoute
-    }
-    '/_site/why': {
-      id: '/_site/why'
-      path: '/why'
-      fullPath: '/why'
-      preLoaderRoute: typeof SiteWhyRouteImport
-      parentRoute: typeof SiteRoute
+    '/data': {
+      id: '/data'
+      path: '/data'
+      fullPath: '/data'
+      preLoaderRoute: typeof DataRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
 
-interface SiteRouteChildren {
-  SiteHowRoute: typeof SiteHowRoute
-  SiteMapRoute: typeof SiteMapRoute
-  SiteMethodsRoute: typeof SiteMethodsRoute
-  SiteWhyRoute: typeof SiteWhyRoute
-  SiteIndexRoute: typeof SiteIndexRoute
-}
-
-const SiteRouteChildren: SiteRouteChildren = {
-  SiteHowRoute: SiteHowRoute,
-  SiteMapRoute: SiteMapRoute,
-  SiteMethodsRoute: SiteMethodsRoute,
-  SiteWhyRoute: SiteWhyRoute,
-  SiteIndexRoute: SiteIndexRoute,
-}
-
-const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
-  SiteRoute: SiteRouteWithChildren,
+  IndexRoute: IndexRoute,
+  DataRoute: DataRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

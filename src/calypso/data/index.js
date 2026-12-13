@@ -24,7 +24,12 @@ export function utcTime(t) {
 
 // The only module that reads the data file.
 export function loadArgoFloats() {
-  return raw.floats.map((f) => ({
+  return raw.floats.map(toFloat);
+}
+
+// One row of the data file, as the page uses it.
+export function toFloat(f) {
+  return {
     wmo: f.wmo,
     lat: f.lat,
     lon: f.lon,
@@ -41,14 +46,9 @@ export function loadArgoFloats() {
     // The national Data Assembly Centre that processes this float's data
     // (e.g. 'aoml'), when the pipeline could look it up.
     dac: f.dac || null,
-  }));
-}
-
-// When the snapshot was taken. Float ages are measured from here, so they
-// stay right without a refresh.
-export function snapshotDate() {
-  const d = raw.generated_at ? new Date(raw.generated_at) : null;
-  return d && !Number.isNaN(d.getTime()) ? d : new Date();
+    mode: f.mode || null, // how far Argo has checked it: R, A or D
+    file: f.file || null, // its original file on the GDAC
+  };
 }
 
 // Where the data came from, as written by scripts/build-floats.ts.

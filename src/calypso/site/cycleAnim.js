@@ -4,9 +4,9 @@ import { valueAt } from './profileFeatures.js';
 // the visual language of the Argo cycle diagram by Thomas Haessig (same
 // palette, numbered callouts, depth axis and profile panel), with two
 // differences: the float moves along the path, and the temperature
-// and salinity curves on the right draw in as it rises. Like the original,
-// the curves are typical shapes, not any one float's data, so no values
-// are printed for them. Cycle facts from argo.ucsd.edu/how-do-floats-work.
+// and salinity curves on the right draw in as it rises. The curves are the
+// real readings of one float on the map; without one, none are drawn.
+// Cycle facts from argo.ucsd.edu/how-do-floats-work.
 
 const W = 2006;
 const H = 1108;
@@ -89,19 +89,9 @@ const WHALE =
   'C372,900 322,922 264,934 C222,942 198,936 196,914 Z ' +
   'M302,928 C312,948 334,956 350,950 C338,942 328,932 322,922 Z';
 
-export function wireCycleAnim(host) {
+export function wireCycleAnim(host, float) {
   if (!host) return () => {};
-  // Typical shapes, as in the original diagram: temperature warm in a
-  // mixed surface layer and falling off with depth; salinity dipping to a
-  // minimum around 800 m and recovering below. No units.
-  const prof = Array.from({ length: 81 }, (_, i) => {
-    const p = i * 25;
-    return {
-      pressureDbar: p,
-      temperatureC: 0.08 + 0.92 * Math.exp(-Math.max(0, p - 60) / 380),
-      salinityPsu: 0.22 + 0.5 * Math.exp(-p / 280) + 0.18 / (1 + Math.exp(-(p - 1100) / 220)),
-    };
-  });
+  const prof = (float?.depthProfile ?? []).filter((r) => r.pressureDbar <= 2000);
 
   // Real profile, mapped into the panel. Temperature and salinity each
   // get their own scale across the panel, as in the original.
@@ -143,7 +133,7 @@ export function wireCycleAnim(host) {
 
   host.innerHTML = `
     <svg class="oa-f1" viewBox="0 0 ${W} ${H}" role="group"
-      aria-label="The Argo float cycle: deployment, descent to 1,000 metres, drifting about nine days, descent to 2,000 metres, ascent while measuring temperature and salinity, data transmission by satellite, and the start of the next cycle. The profile panel shows typical temperature and salinity curves drawing in as the float rises.">
+      aria-label="The Argo float cycle: deployment, descent to 1,000 metres, drifting about nine days, descent to 2,000 metres, ascent while measuring temperature and salinity, data transmission by satellite, and the start of the next cycle. ${prof.length > 2 ? `The profile panel shows float ${float.wmo}’s temperature and salinity drawing in as the float rises.` : ''}">
       <defs>
         <linearGradient id="oa-f1-sea" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#e3f1f5" />
@@ -394,6 +384,12 @@ export function wireCycleAnim(host) {
   // rather than on top of the drawing.
   const caption = host.closest('figure')?.querySelector('figcaption');
   if (caption) caption.prepend(toggle); else host.appendChild(toggle);
+  // Whose readings the curves are.
+  const whose = caption?.querySelector('#oa-cycle-float');
+  if (whose && prof.length > 2) {
+    const day = new Date(float.time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    whose.textContent = `The curves are real: float ${float.wmo}’s readings from ${day}, each on its own scale.`;
+  }
 
   // Each numbered step is a button: it takes the float to that step.
   const jump = (e) => {

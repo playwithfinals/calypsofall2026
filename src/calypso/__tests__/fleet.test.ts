@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { isComplete, loadFleetFloat, parseFleetIndex, parseTracks, spreadOut } from "../ask/fleet.server";
+import { isComplete, loadFleetFloat, parseFleetIndex, parseTracks, newerProfiles, shuffled, type Row } from "../ask/fleet.server";
 
 // Real lines from the Argo GDAC's index of this week's profiles, and a
 // real profile file (float 1902111, cycle 89).
@@ -71,24 +71,89 @@ describe("opening a fleet float", () => {
   });
 });
 
-describe("the daily fleet build", () => {
-  it("keeps only floats whose newest profile opens", async () => {
-    vi.resetModules();
-    const { openFleet } = await import("../ask/fleet.server");
-    const rows = [
-      "bodc/1902111/profiles/R1902111_089.nc,20261211085558,49.92,-48.696,A,846,BO,x",
-      "aoml/4902915/profiles/R4902915_700.nc,20261211002920,27.2,-91.06,A,854,AO,x", // all readings flagged bad
-      ...Array.from({ length: 120 }, (_, i) => `aoml/${4900000 + i}/profiles/R${4900000 + i}_001.nc,20261210000000,1,1,A,846,AO,x`),
-    ];
-    const fake = vi.fn(async (url: string) => {
-      if (url.endsWith(".txt")) return new Response(rows.join("\n"));
-      if (url.includes("4902915")) return new Response(new ArrayBuffer(8)); // unreadable: counts as failed
+describe("a visit", () => {
+  it("reads only the floats that have surfaced since", async () => {
+    const opened: string[] = [];
+    const fake = (async (url: string) => {
+      opened.push(url);
       return new Response(nc);
-    });
-    const out = await openFleet(fake as unknown as typeof fetch, Date.parse("2026-12-12T00:00:00Z"), 4);
-    expect(out.checked).toBe(122);
-    expect(out.floats.some((x) => x.wmo === 4902915)).toBe(false);
-    expect(out.floats.some((x) => x.wmo === 1902111)).toBe(true);
+    }) as unknown as typeof fetch;
+    const now = Date.parse("2026-12-12T00:05:00Z"); // index cached by the test above
+    expect(await newerProfiles([[1902111, "2026-12-11T08:55:58Z"]], fake, now)).toEqual({ at: Date.parse("2026-12-12T00:00:00Z"), rows: [] });
+    expect(opened).toEqual([]);
+    await newerProfiles([[4900001, "2026-12-01T00:00:00Z"]], fake, now);
+    expect(opened).toEqual(["https://data-argo.ifremer.fr/dac/aoml/4900001/profiles/R4900001_001.nc"]);
+  });
+});
+
+describe("the daily data job", () => {
+  const now = Date.parse("2026-12-12T00:00:00Z");
+  const week = [
+    "bodc/1902111/profiles/R1902111_089.nc,20261211085558,49.92,-48.696,A,846,BO,x",
+    ...Array.from({ length: 120 }, (_, i) => `aoml/${4900000 + i}/profiles/R${4900000 + i}_001.nc,20261210000000,1,1,A,846,AO,x`),
+  ];
+  const track = Array.from({ length: 6 }, (_, i) => ({ lat: i, lon: i, time: `2026-10-0${i + 1}T00:00:00Z` }));
+  const depths = Array.from({ length: 21 }, (_, i) => i * 100);
+  const row = (wmo: number, time: string): Row => ({
+    wmo, dac: "aoml", mode: "R", file: "f", lat: 1, lon: 1, time,
+    pressure_dbar: depths, temperature_c: depths.map(() => 5), salinity_psu: depths.map(() => 35), trajectory: track,
+  });
+  // Argo's servers; `down` are the ones that don't answer.
+  const argo = (down: string[]) => {
+    const asked: string[] = [];
+    const fake = (async (url: string) => {
+      asked.push(url);
+      if (down.some((d) => url.includes(d))) throw new Error("down");
+      if (url.endsWith(".txt")) return new Response(week.join("\n"));
+      if (url.includes("erddap")) {
+        const wmo = /platform_number=~%22(\d+)/.exec(url)![1];
+        return new Response(["h", "u", ...track.map((p, i) => `${wmo},${i},${p.time},${p.lat},${p.lon}`)].join("\n"));
+      }
+      return new Response(nc);
+    }) as unknown as typeof fetch;
+    return { fake, asked };
+  };
+  const run = async (before: Row[], down: string[] = []) => {
+    vi.resetModules();
+    const { nextFloats } = await import("../ask/fleet.server");
+    const { fake, asked } = argo(down);
+    return { floats: await nextFloats(before, fake, now), asked };
+  };
+  // 99 floats that surfaced ten days ago and aren't in this week's list.
+  const quiet = Array.from({ length: 99 }, (_, i) => row(5900000 + i, "2026-12-02T00:00:00Z"));
+
+  it("keeps the same floats and takes the newest dive of those that surfaced", async () => {
+    const { floats } = await run([row(1902111, "2026-12-01T00:00:00Z"), ...quiet]);
+    expect(floats.map((f) => f.wmo)).toEqual([1902111, ...quiet.map((f) => f.wmo)]);
+    expect(floats[0]!.time).toBe("2026-12-11T08:55:58Z");
+    expect(floats[0]!.trajectory.at(-1)!.time).toBe("2026-12-11T08:55:58Z");
+    expect(floats[1]).toEqual(quiet[0]);
+  });
+
+  it("replaces a float that has been silent for 30 days", async () => {
+    const { floats } = await run([row(5800000, "2026-11-01T00:00:00Z"), ...quiet]);
+    expect(floats).toHaveLength(100);
+    expect(floats.some((f) => f.wmo === 5800000)).toBe(false);
+    expect(floats.at(-1)!.trajectory.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("works from the backup server when the main one is down", async () => {
+    const { floats, asked } = await run([row(1902111, "2026-12-01T00:00:00Z"), ...quiet], ["data-argo.ifremer.fr", "erddap"]);
+    expect(floats[0]!.time).toBe("2026-12-11T08:55:58Z");
+    expect(floats[0]!.trajectory).toHaveLength(7); // the old track and the new dive
+    expect(asked.some((u) => u.includes("pub/idx/"))).toBe(true);
+  });
+
+  it("keeps a silent float a little longer when no other can be read", async () => {
+    const { floats } = await run([row(5800000, "2026-11-01T00:00:00Z"), ...quiet], ["erddap"]);
+    expect(floats.map((f) => f.wmo)).toContain(5800000);
+    expect(floats).toHaveLength(100);
+  });
+
+  it("writes nothing when Argo is down", async () => {
+    await expect(run(quiet, ["ifremer.fr", "amazonaws"])).rejects.toThrow("down");
+    const surfaced = Array.from({ length: 100 }, (_, i) => row(4900000 + i, "2026-12-01T00:00:00Z"));
+    await expect(run(surfaced, ["/dac/", "erddap"])).rejects.toThrow("didn't load");
   });
 });
 
@@ -105,11 +170,11 @@ describe("picking the floats on the map", () => {
     expect(isComplete(float(every100.filter((p) => p !== 905)))).toBe(false); // 200 dbar hole
   });
 
-  it("spreads floats out, across the date line too", () => {
-    const at = (wmo: number, lon: number) => ({ wmo, lat: 0, lon });
-    const picked = spreadOut([at(1, 179), at(2, -179), at(3, 0), at(4, 1)], 2);
-    expect(picked.map((f) => f.wmo)).toEqual([1, 3]);
-    expect(spreadOut([], 5)).toEqual([]);
+  it("picks by chance, the same way every day", () => {
+    const floats = Array.from({ length: 50 }, (_, i) => ({ wmo: 1900000 + i }));
+    const order = shuffled(floats).map((f) => f.wmo);
+    expect(shuffled([...floats].reverse()).map((f) => f.wmo)).toEqual(order);
+    expect(order).not.toEqual(floats.map((f) => f.wmo));
   });
 
   it("makes one track per float, one position per dive, oldest first", () => {

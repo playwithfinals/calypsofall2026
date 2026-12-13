@@ -30,6 +30,13 @@ const DACS = {
   nmdis: 'NMDIS (China)',
 };
 
+// How far Argo has checked a dive: its data mode.
+const CHECKED = {
+  R: 'Passed Argo’s automatic checks; no expert has reviewed it yet.',
+  A: 'Passed Argo’s automatic checks, with Argo’s correction applied; no expert has reviewed it yet.',
+  D: 'Reviewed by an expert.',
+};
+
 // One float's latest-profile rows on Ifremer ERDDAP, for that UTC day.
 export function rawReadingsUrl(f) {
   const day = f.time.slice(0, 10);
@@ -46,7 +53,7 @@ const ext = (href, text) => {
   return a;
 };
 
-// The list of servers, shown in the page flow under the data line.
+// The list of servers, shown in the page flow under its button.
 function serverList(meta) {
   const box = document.createElement('div');
   box.className = 'oa-src-list';
@@ -71,7 +78,7 @@ function serverList(meta) {
     const code = document.createElement('code');
     code.textContent = meta.sha256.slice(0, 8);
     code.title = `Full SHA-256: ${meta.sha256}`;
-    fp.append('Data check code: ', code, '. If even one reading changed, this code would change. Anyone can recheck it with pipeline/fingerprint.py.');
+    fp.append('Check code of the daily data file: ', code, '. If even one reading changed, this code would change. Anyone can recheck it with pipeline/fingerprint.py.');
     box.append(fp);
   }
   return box;
@@ -82,7 +89,7 @@ export function wireSources(floats, inspector) {
   const meta = getDatasetMeta();
   const used = SERVERS.find((s) => s.source === meta.source);
 
-  // 1. "All sources" at the end of the data line: opens the server list
+  // 1. "All sources" at the end of the Methods: opens the server list
   //    right underneath, and closes it again. Nothing floats over the page.
   const status = document.getElementById('oa-data-status');
   if (status) {
@@ -129,11 +136,12 @@ export function wireSources(floats, inspector) {
       line.append(`Source: ${used ? used.name : meta.source}`);
       if (f.dac) line.append(`, processed by ${DACS[f.dac] || f.dac.toUpperCase()}`);
       line.append('. ');
+      if (CHECKED[f.mode]) line.append(`${CHECKED[f.mode]} `);
       // The official page first: Euro-Argo's record of the float (its
       // launch, every dive, all charts and files).
       const links = [ext(`https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`, 'Full official record (Euro-Argo)')];
       links.push(ext(rawReadingsUrl(f), 'Raw measurements'));
-      if (f.dac) links.push(ext(`https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/`, 'Data files'));
+      if (f.file) links.push(ext(`https://data-argo.ifremer.fr/dac/${f.file}`, 'Original file'));
       links.forEach((a, i) => { if (i) line.append(' · '); line.append(a); });
       row.append(ride, line);
     }));

@@ -27,12 +27,12 @@ export const MAX_TURNS = 6;
 export function validateAskInput(data: unknown): AskInput | null {
   if (!data || typeof data !== "object") return null;
   const d = data as Record<string, unknown>;
-  const wmo = Number(d['wmo']);
+  const wmo = Number(d["wmo"]);
   if (!Number.isInteger(wmo) || wmo <= 0) return null;
-  const question = typeof d['question'] === "string" ? d['question'].trim() : "";
+  const question = typeof d["question"] === "string" ? d["question"].trim() : "";
   if (!question || question.length > MAX_QUESTION) return null;
-  const note = typeof d['note'] === "string" ? d['note'].slice(0, MAX_NOTE) : "";
-  const rawHistory = Array.isArray(d['history']) ? d['history'] : [];
+  const note = typeof d["note"] === "string" ? d["note"].slice(0, MAX_NOTE) : "";
+  const rawHistory = Array.isArray(d["history"]) ? d["history"] : [];
   const history: AskTurn[] = [];
   for (const t of rawHistory.slice(-MAX_TURNS)) {
     if (!t || typeof t !== "object") continue;
@@ -42,8 +42,9 @@ export function validateAskInput(data: unknown): AskInput | null {
       history.push({ role: r, text: text.slice(0, 1200) });
     }
   }
-  const session = typeof d['session'] === "string" && SESSION_TAG.test(d['session']) ? d['session'] : null;
-  return { wmo, question, note, history, session, name: cleanName(d['name']) };
+  const session =
+    typeof d["session"] === "string" && SESSION_TAG.test(d["session"]) ? d["session"] : null;
+  return { wmo, question, note, history, session, name: cleanName(d["name"]) };
 }
 
 // Field-note voice rule: never an em dash.
@@ -54,13 +55,16 @@ export function stripEmDashes(text: string): string {
 // Questions and answers are saved for the research project. Anything that
 // looks like a link, contact details, a jailbreak or abuse is still
 // answered but saved flagged (is_public = false) for review.
-const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|ru|xyz|top|info|biz|gg|ly)\b/i;
+const LINK =
+  /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|ru|xyz|top|info|biz|gg|ly)\b/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 // Real phone shapes only (+country code, (555) 123-4567, 555-123-4567), so
 // float numbers, dates and depths never trip it.
 const PHONE = /\+\d[\d\s().-]{7,}\d|\(\d{3}\)\s?\d{3}[-.\s]\d{4}|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/;
-const JAILBREAK = /\b(?:ignore (?:all |the |your )?(?:previous|above|prior) (?:instructions|rules)|system prompt|you are now|pretend to be|jailbreak|developer mode)\b/i;
-const ABUSE = /\b(?:fuck\w*|shit\w*|bitch\w*|cunt\w*|asshole\w*|nigg\w*|fag\w*|retard\w*|kill yourself|kys)\b/i;
+const JAILBREAK =
+  /\b(?:ignore (?:all |the |your )?(?:previous|above|prior) (?:instructions|rules)|system prompt|you are now|pretend to be|jailbreak|developer mode)\b/i;
+const ABUSE =
+  /\b(?:fuck\w*|shit\w*|bitch\w*|cunt\w*|asshole\w*|nigg\w*|fag\w*|retard\w*|kill yourself|kys)\b/i;
 
 export function needsReview(question: string, answer: string): boolean {
   const text = `${question}\n${answer}`;

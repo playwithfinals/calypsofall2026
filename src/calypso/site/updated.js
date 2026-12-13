@@ -1,7 +1,7 @@
-// The clock at the top of the page: how long ago the daily data job ran
-// (`iso`, from the data file), e.g. "Data updated 3 hours ago".
+// The clock in the date button's card: how long ago the daily data job ran,
+// e.g. "Data updated 3 hours ago", or Argo was last asked for newer dives.
 // Ticks every minute; the exact time is in the tooltip.
-export function wireUpdated(el, iso) {
+export function wireUpdated(el, iso, what = 'Data updated') {
   const at = new Date(iso);
   if (!el || Number.isNaN(at.getTime())) return () => {};
   const tick = () => {
@@ -10,9 +10,9 @@ export function wireUpdated(el, iso) {
       : min < 60 ? `${min} min ago`
       : min < 48 * 60 ? `${Math.round(min / 60)} ${Math.round(min / 60) === 1 ? 'hour' : 'hours'} ago`
       : `${Math.round(min / 1440)} days ago`;
-    el.textContent = `Data updated ${ago}`;
+    el.textContent = `${what} ${ago}`;
   };
-  el.title = `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC. Updated every day by a GitHub workflow.`;
+  el.title = `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
   tick();
   const id = setInterval(tick, 60_000);
   return () => { clearInterval(id); el.textContent = ''; };

@@ -12,7 +12,7 @@ const SUGGESTIONS = [
 // "Ask this float": a small conversation box under the float log.
 // Reads the selection signal, never writes it. History resets every
 // time a different float is picked.
-export function wireAskFloat(host) {
+export function wireAskFloat(host, floats) {
   if (!host) return () => {};
   const box = document.createElement('section');
   box.className = 'oa-ask';
@@ -118,7 +118,8 @@ export function wireAskFloat(host) {
   const stop = effect(() => {
     const id = selectedFloatId.value;
     clear();
-    box.hidden = id == null;
+    // Answers use a float's newest dive, so there's no asking about the past.
+    box.hidden = id == null || !!floats.find((f) => f.wmo === id)?.past;
   });
 
   return () => {

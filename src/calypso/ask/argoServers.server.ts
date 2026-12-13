@@ -21,7 +21,6 @@ const TIMEOUT_MS = 10000; // GDAC listings for long-lived floats can take severa
 const LOOKBACK_DAYS = 12; // ERDDAP query window when we have no profile yet
 const MAX_LOOKBACK_DAYS = 60; // never ask for more than this, to keep queries light
 
-
 type Reading = { pressureDbar: number; temperatureC: number; salinityPsu: number };
 export type LatestProfile = {
   time: string;
@@ -29,6 +28,7 @@ export type LatestProfile = {
   lon: number;
   readings: Reading[];
   fixes: { lat: number; lon: number; time: string }[];
+  mode?: string | undefined; // Argo's data mode: R, A or D
 };
 
 const GOOD_QC = new Set(["1", "2"]); // good, probably good
@@ -51,7 +51,11 @@ function csvReading(cols: string[]): Reading | null {
   if (![v[3], v[4], v[5]].every((q) => GOOD_QC.has(q ?? ""))) return null;
   if (v.slice(0, 3).some((x) => x === undefined || x === "")) return null;
   const r = { pressureDbar: Number(v[0]), temperatureC: Number(v[1]), salinityPsu: Number(v[2]) };
-  return [r.pressureDbar, r.temperatureC, r.salinityPsu].every(Number.isFinite) ? r : null;
+  // Below 0 dbar the sensor is out of the water.
+  return [r.pressureDbar, r.temperatureC, r.salinityPsu].every(Number.isFinite) &&
+    r.pressureDbar >= 0
+    ? r
+    : null;
 }
 
 // Parses ERDDAP's CSV (header row, units row, then data) and keeps the
@@ -142,6 +146,7 @@ export function parseArgoProfile(buf: ArrayBuffer): LatestProfile | null {
   for (let i = 0; i < nLevels; i++) {
     const v = [p[i], t[i], s[i]];
     if (v.some((x) => x === undefined || !Number.isFinite(x) || Math.abs(x) > FILL)) continue;
+    if (p[i]! < 0) continue; // out of the water
     if (![pq[i], tq[i], sq[i]].every((q) => GOOD_QC.has(q ?? ""))) continue;
     readings.push({
       pressureDbar: Math.round(p[i]! * 100) / 100,
@@ -157,7 +162,10 @@ export function parseArgoProfile(buf: ArrayBuffer): LatestProfile | null {
     juld === undefined ||
     juld > FILL ||
     lat === undefined ||
-    lon === undefined
+    lon === undefined ||
+    // A position or time that Argo estimated (8) or doubts isn't a measurement.
+    !GOOD_QC.has(str("POSITION_QC")[0] ?? "") ||
+    !GOOD_QC.has(str("JULD_QC")[0] ?? "")
   )
     return null;
   // JULD is days since 1950-01-01 00:00 UTC.
@@ -165,7 +173,7 @@ export function parseArgoProfile(buf: ArrayBuffer): LatestProfile | null {
     .toISOString()
     .replace(/\.\d+Z$/, "Z");
   readings.sort((a, b) => a.pressureDbar - b.pressureDbar);
-  return { time, lat, lon, readings, fixes: [{ lat, lon, time }] };
+  return { time, lat, lon, readings, fixes: [{ lat, lon, time }], mode };
 }
 
 async function fromGdac(server: "gdac" | "s3", wmo: number, dac: string, fetchImpl: typeof fetch) {

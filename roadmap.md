@@ -52,7 +52,10 @@
 - [x] Float log charts: temperature and salinity against pressure, plain default style, fishualize blue tang palette
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)
-- [x] Five pages in one app instead of one long scroll; the map keeps its place
-- [x] 100 floats, every one with a complete profile, a drift track and its temperature on the map; the small dots are gone
-- [x] Depth slider: the temperature of all 100 floats at any depth down to 1,900 m
+- [x] Download button, top right: the data as PDF, CSV or Excel
+- [x] Seven graphs of every dive under the picked float and in its PDF; average currents on the map; TXT download
+- [x] Data page: the same map, a table to sort and filter, and a pop-up that asks which file; newest dives fetched before every download
+- [x] Audit: no made-up curves, estimated positions or out-of-water readings
+- [x] Date button, top right: where today's 100 floats were in any earlier month
+- [x] 100 floats, every one with a complete profile, and a drift track; the small dots are gone
 - [x] Ten-day loop: click a step to go to it

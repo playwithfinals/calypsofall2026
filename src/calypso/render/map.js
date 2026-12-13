@@ -3,15 +3,17 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity, zoomTransform } from 'd3-zoom';
 import { effect } from '@preact/signals-core';
 import { theme, tempColor } from '../theme.js';
-import { selectedFloatId, hoveredFloatId, mapDepth } from '../state/store.js';
-import { valueAt } from '../site/profileFeatures.js';
+import { selectedFloatId } from '../state/store.js';
 import { createTerminatorLayer } from './terminator.js';
 import { bobFor, splash } from '../site/floatLife.js';
-import { getDatasetMeta, snapshotDate } from '../data/index.js';
+import { currentPaths } from './currents.js';
+import { getDatasetMeta } from '../data/index.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-export async function createMap(container, floats) {
+// `floats` can change (the time machine); call redraw() after it does.
+// `pick(wmo)` opens a float.
+export async function createMap(container, floats, pick) {
   const width = container.clientWidth || 960;
   const height = width / 2;
 
@@ -47,12 +49,13 @@ export async function createMap(container, floats) {
   svg.appendChild(world);
 
   // Land, lines, labels and float markers are built once per tile. The
-  // effect below only changes the selection ring and drift track.
+  // effect below only changes the selection.
   const labelEls = [];
   const isLive = getDatasetMeta().source.startsWith('live');
   const markersByWmo = []; // one Map<wmo, {g, ring}> per tile
+  const floatGroups = []; // one per tile
+  const flowGroups = []; // one per tile, for the currents
   const terminatorUpdaters = [];
-  const trajectoryPaths = []; // one per tile: the selected float's drift track
   for (const offset of [-width, 0, width]) {
     const tile = document.createElementNS(NS, 'g');
     tile.setAttribute('transform', `translate(${offset},0)`);
@@ -61,36 +64,48 @@ export async function createMap(container, floats) {
     labelEls.push(...drawMarineLabels(tile, projection, marine));
     terminatorUpdaters.push(createTerminatorLayer(tile, projection));
 
-    // Drawn before the floats so the track sits under the markers.
-    const trajectoryPath = document.createElementNS(NS, 'path');
-    trajectoryPath.setAttribute('class', 'oa-trajectory');
-    trajectoryPath.setAttribute('fill', 'none');
-    trajectoryPath.setAttribute('stroke', theme.ink);
-    trajectoryPath.setAttribute('stroke-width', '1');
-    trajectoryPath.setAttribute('opacity', '0');
-    tile.appendChild(trajectoryPath);
-    trajectoryPaths.push(trajectoryPath);
+    const flowGroup = document.createElementNS(NS, 'g');
+    flowGroup.setAttribute('class', 'oa-currents');
+    tile.appendChild(flowGroup);
+    flowGroups.push(flowGroup);
 
     const floatsGroup = document.createElementNS(NS, 'g');
-    const tileMarkers = new Map();
-    floats.forEach((f, i) => {
-      const [x, y] = projection([f.lon, f.lat]);
-      const marker = makeFloatMarker(f, bobFor(f, isLive, snapshotDate()));
-      // Entrance animation, staggered per float.
-      marker.g.classList.add('oa-marker-spawn');
-      marker.g.style.animationDelay = `${i * 5}ms`;
-      // `at` holds the position and the size (see sizeMarkers); the marker
-      // inside it moves with CSS.
-      const at = document.createElementNS(NS, 'g');
-      at.append(marker.g, marker.label);
-      floatsGroup.appendChild(at);
-      tileMarkers.set(f.wmo, { ...marker, at, x, y, ring: null });
-    });
     tile.appendChild(floatsGroup);
-    markersByWmo.push(tileMarkers);
+    floatGroups.push(floatsGroup);
+    markersByWmo.push(new Map());
 
     world.appendChild(tile);
   }
+
+  let scale = 1; // how big the dots are drawn (see sizeMarkers)
+  const place = (m) => m.at.setAttribute('transform', `translate(${m.x},${m.y}) scale(${scale})`);
+
+  function drawFloats(entrance) {
+    // In the past: no day/night line, which is for right now.
+    svg.classList.toggle('is-past', !!floats[0]?.past);
+    markersByWmo.forEach((tileMarkers, t) => {
+      tileMarkers.clear();
+      floatGroups[t].replaceChildren();
+      floats.forEach((f, i) => {
+        const [x, y] = projection([f.lon, f.lat]);
+        const marker = makeFloatMarker(f, bobFor(f, isLive && !f.past, new Date()));
+        if (entrance) {
+          // Staggered per float.
+          marker.g.classList.add('oa-marker-spawn');
+          marker.g.style.animationDelay = `${i * 5}ms`;
+        }
+        // `at` holds the position and the size (see sizeMarkers); the marker
+        // inside it moves with CSS.
+        const at = document.createElementNS(NS, 'g');
+        at.append(marker.g);
+        floatGroups[t].appendChild(at);
+        const m = { ...marker, at, x, y, ring: null };
+        place(m);
+        tileMarkers.set(f.wmo, m);
+      });
+    });
+  }
+  drawFloats(true);
 
   // Recompute the day/night line once a minute, starting now.
   for (const update of terminatorUpdaters) update();
@@ -98,16 +113,12 @@ export async function createMap(container, floats) {
     for (const update of terminatorUpdaters) update();
   }, 60_000);
 
-  // Dots and numbers grow slower than the map when you zoom in, so floats
-  // that are close together come apart. Numbers show once there's room.
+  // Dots grow slower than the map when you zoom in, so floats that are
+  // close together come apart.
   function sizeMarkers(k) {
-    const scale = k ** -0.75;
-    svg.style.setProperty('--oa-text', String(scale)); // map names, in calypso.css
-    const dot = scale * (width < 700 ? 0.75 : 1);
-    for (const tile of markersByWmo) {
-      for (const m of tile.values()) m.at.setAttribute('transform', `translate(${m.x},${m.y}) scale(${dot})`);
-    }
-    svg.classList.toggle('has-numbers', width * k >= 700);
+    svg.style.setProperty('--oa-text', String(k ** -0.75)); // map names, in calypso.css
+    scale = k ** -0.75 * (width < 700 ? 0.75 : 1);
+    for (const tile of markersByWmo) tile.forEach(place);
   }
   sizeMarkers(1);
 
@@ -137,24 +148,29 @@ export async function createMap(container, floats) {
   // (A drag doesn't count as a click.)
   const onClick = (event) => {
     const wmo = floatAt(event);
-    if (wmo) selectedFloatId.value = selectedFloatId.value === wmo ? null : wmo;
+    if (wmo) pick(selectedFloatId.value === wmo ? null : wmo);
+  };
+  let hovered = null;
+  const hover = (wmo) => {
+    if (wmo === hovered) return;
+    hovered = wmo;
+    svg.style.cursor = wmo ? 'pointer' : '';
+    for (const tile of markersByWmo) for (const [id, m] of tile) m.at.classList.toggle('is-hovered', id === wmo);
   };
   const onMove = (event) => {
-    if (event.pointerType === 'touch') return;
-    hoveredFloatId.value = event.buttons ? null : floatAt(event);
-    svg.style.cursor = hoveredFloatId.value ? 'pointer' : '';
+    if (event.pointerType !== 'touch') hover(event.buttons ? null : floatAt(event));
   };
-  const onLeave = () => { hoveredFloatId.value = null; };
+  const onLeave = () => hover(null);
   // Arrow keys go through the floats from west to east.
-  const eastward = [...floats].sort((a, b) => a.lon - b.lon);
   const onKey = (event) => {
     if (event.key === 'Escape') { selectedFloatId.value = null; return; }
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
+    const eastward = [...floats].sort((a, b) => a.lon - b.lon);
     const i = eastward.findIndex((f) => f.wmo === selectedFloatId.value);
     const next = eastward[i < 0 ? 0 : (i + step + eastward.length) % eastward.length];
-    selectedFloatId.value = next.wmo;
+    pick(next.wmo, false);
     if (zoomTransform(svg).k > 1) select(svg).call(zoomBehavior.translateTo, ...projection([next.lon, next.lat]));
   };
   svg.addEventListener('click', onClick);
@@ -165,42 +181,10 @@ export async function createMap(container, floats) {
   svg.addEventListener('pointerleave', onLeave);
   svg.addEventListener('keydown', onKey);
 
-  // Every dot's colour and number: the temperature that float measured at
-  // the depth picked under the map.
-  const stopDepth = effect(() => {
-    const depth = mapDepth.value;
-    for (const f of floats) {
-      const t = valueAt(f.depthProfile, 'temperatureC', depth);
-      for (const tile of markersByWmo) {
-        const m = tile.get(f.wmo);
-        m.dot.setAttribute('fill', tempColor(t));
-        m.label.textContent = `${t.toFixed(1).replace('-', '−')}°`;
-      }
-    }
-  });
-  const stopHover = effect(() => {
-    const wmo = hoveredFloatId.value;
-    for (const tile of markersByWmo) for (const [id, m] of tile) m.at.classList.toggle('is-hovered', id === wmo);
-  });
-
   // Runs when the selected float changes. Returns a disposer so a remount
   // can clean up first.
   const dispose = effect(() => {
     const selected = selectedFloatId.value;
-
-    // Only the selected float's drift track is drawn.
-    const selectedFloat = floats.find((f) => f.wmo === selected);
-    const points = selectedFloat?.trajectory || [];
-    const trajD = points.length > 1
-      ? points.map((p, i) => {
-          const [x, y] = projection([p.lon, p.lat]);
-          return `${i === 0 ? 'M' : 'L'}${x},${y}`;
-        }).join(' ')
-      : '';
-    for (const trajPath of trajectoryPaths) {
-      trajPath.setAttribute('d', trajD);
-      trajPath.style.opacity = trajD ? '0.5' : '0';
-    }
 
     for (const f of floats) {
       for (const tileMarkers of markersByWmo) {
@@ -221,11 +205,30 @@ export async function createMap(container, floats) {
 
   return {
     svg,
+    hover, // makes one float's dot bigger; null for none
+    redraw: () => drawFloats(false),
+    // The average current at about 1,000 m, or null for none.
+    currents: (field) => {
+      const { flows, heads } = field ? currentPaths(field, width) : { flows: [], heads: '' };
+      for (const g of flowGroups) {
+        g.innerHTML = field ? `${flows.map((d, i) => `<path class="oa-flow oa-flow-${i}" d="${d}"/>`).join('')}<path class="oa-flow-heads" d="${heads}"/>` : '';
+      }
+    },
+    // Moves and recolours the dots of floats that have just surfaced again.
+    refresh: (updated) => {
+      for (const f of updated) {
+        const [x, y] = projection([f.lon, f.lat]);
+        for (const tile of markersByWmo) {
+          const m = tile.get(f.wmo);
+          Object.assign(m, { x, y });
+          m.g.querySelector('.oa-float-dot').setAttribute('fill', tempColor(f.surfaceTempC));
+          m.g.querySelector('title').textContent = markerTitle(f);
+        }
+      }
+      sizeMarkers(zoomTransform(svg).k);
+    },
     dispose: () => {
       dispose();
-      stopDepth();
-      stopHover();
-      hoveredFloatId.value = null;
       clearInterval(terminatorTimer);
       window.removeEventListener('calypso:map-reset', onResetView);
     },
@@ -376,11 +379,17 @@ function wireZoom(svg, world, width, height, labelEls, onScale) {
   return behavior;
 }
 
-// One float: a dot that bobs, and its temperature underneath. Drawn around
-// 0,0; createMap puts it in place.
+// One float: a dot that bobs, coloured by its surface temperature. Drawn
+// around 0,0; createMap puts it in place.
 function makeFloatMarker(f, life) {
   const g = document.createElementNS(NS, 'g');
   g.setAttribute('class', 'float-marker');
+
+  // An invisible circle, so the name shows up near the dot too.
+  const hit = document.createElementNS(NS, 'circle');
+  hit.setAttribute('r', 9);
+  hit.setAttribute('fill', 'transparent');
+  g.appendChild(hit);
 
   // The body dips when the float is picked; the dot inside bobs
   // (site/floatLife.js).
@@ -389,6 +398,7 @@ function makeFloatMarker(f, life) {
   const dot = document.createElementNS(NS, 'circle');
   dot.setAttribute('class', 'oa-float-dot');
   dot.setAttribute('r', 4);
+  dot.setAttribute('fill', tempColor(f.surfaceTempC));
   dot.setAttribute('stroke', theme.ink);
   dot.setAttribute('stroke-width', '1');
   dot.style.setProperty('--oa-bob-dur', `${life.dur}s`);
@@ -397,9 +407,11 @@ function makeFloatMarker(f, life) {
   body.appendChild(dot);
   g.appendChild(body);
 
-  const label = document.createElementNS(NS, 'text');
-  label.setAttribute('class', 'oa-float-number');
-  label.setAttribute('y', '14');
-  label.setAttribute('text-anchor', 'middle');
-  return { g, dot, label };
+  const title = document.createElementNS(NS, 'title');
+  title.textContent = markerTitle(f);
+  g.appendChild(title);
+
+  return { g };
 }
+
+const markerTitle = (f) => `Float ${f.wmo}, ${f.surfaceTempC.toFixed(1).replace('-', '−')}°C at the surface`;

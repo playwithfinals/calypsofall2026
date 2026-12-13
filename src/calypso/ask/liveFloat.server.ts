@@ -29,6 +29,8 @@ export type FloatData = {
   depthProfile: Reading[];
   trajectory: Fix[];
   dac?: string | null;
+  mode?: string | undefined; // Argo's data mode: R, A or D
+  file?: string; // its file on the GDAC, e.g. aoml/3902319/profiles/R3902319_120.nc
 };
 export type Source = ServerId | "auto" | "snapshot";
 // answered: at least one server replied (false means every one tried was
