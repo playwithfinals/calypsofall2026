@@ -149,8 +149,8 @@ export function wireDriftReplay(host, floats) {
 
     box.innerHTML = `
       <div class="oa-drift-head">
-        <span class="oa-drift-title">Drift replay</span>
-        <span class="oa-drift-hint">Float ${float.wmo} · ${pts.length} surface positions · ${fmtDay(raw[0].time)} to ${fmtDay(raw[last].time)}</span>
+        <h3 class="oa-drift-title">Drift replay</h3>
+        <span class="oa-drift-hint">${pts.length} surface positions · ${fmtDay(raw[0].time)} to ${fmtDay(raw[last].time)}</span>
       </div>
       <div class="oa-drift-body">
         <svg class="oa-drift-chart oa-dr" viewBox="0 0 ${W} ${H}" role="img" aria-label="Drift track of float ${float.wmo} on a map with coordinates">
@@ -189,7 +189,7 @@ export function wireDriftReplay(host, floats) {
         <input type="range" class="oa-drift-range" min="0" max="${last}" step="1" value="${last}" aria-label="Surface position" />
         <span class="oa-drift-count" data-k="count"></span>
       </div>
-      <p class="oa-dr-key">Dots are surface positions about ten days apart; click one to jump there. Lines between them are straight: the real path wasn’t measured.</p>`;
+      <p class="oa-dr-key">Tap the map to play or pause. Dots are surface positions about ten days apart; tap one to go there. Lines between them are straight: the real path wasn’t measured.</p>`;
 
     const svg = box.querySelector('svg');
     const now = box.querySelector('.oa-dr-now');
@@ -229,12 +229,15 @@ export function wireDriftReplay(host, floats) {
     // Step with the slider or by clicking a dot, or press play.
     range.addEventListener('input', () => { stopPlay(); setPlay('play'); show(Number(range.value)); });
     svg.addEventListener('click', (e) => {
+      // A tap or click on the map plays or pauses; on a dot, while paused, it
+      // goes to that dot.
       const c = e.target.closest('.oa-dr-fix');
-      if (!c) return;
-      stopPlay(); setPlay('play');
+      if (timer || !c) { flip(); return; }
+      setPlay('play');
       show(Number(c.dataset.i));
     });
-    play.addEventListener('click', () => {
+    play.addEventListener('click', () => flip());
+    function flip() {
       if (timer) { stopPlay(); setPlay('play'); return; }
       let i = Number(range.value) >= last ? 0 : Number(range.value);
       setPlay('pause');
@@ -274,7 +277,7 @@ export function wireDriftReplay(host, floats) {
         timer = requestAnimationFrame(frame);
       };
       timer = requestAnimationFrame(frame);
-    });
+    }
 
     show(last);
 

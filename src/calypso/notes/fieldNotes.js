@@ -38,7 +38,7 @@ export function generateFieldNote(float) {
   const temp = Number(float.surfaceTempC).toFixed(1);
   const depth = Math.round(float.maxDepthDbar).toLocaleString('en-US');
 
-  return `Float ${float.wmo} ${float.past ? 'surfaced' : 'last surfaced'} on ${surfacedOn(float.time)}. ` +
+  return `Float ${float.wmo} last surfaced on ${surfacedOn(float.time)}. ` +
     `Its surface reading came back ${tempWord}, at ${temp}\u00b0C. ` +
     `On that dive it reached ${depth} dbar, ${depthWord}.`;
 }

@@ -2,7 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { bootCalypso } from "@/calypso/boot";
-import { DateButton, MapWindow } from "@/calypso/MapParts";
+import { MapWindow } from "@/calypso/MapParts";
 
 const TITLE = "calypso: provenance-aware exploration of the Argo float network";
 const DESCRIPTION =
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/")({
 });
 
 // Sticky nav: section id + label, in reading order. `short` is what
-// phones show, so all four fit without scrolling.
+// phones show, so they all fit without scrolling.
 const NAV: Array<{ id: string; label: string; short: string }> = [
   { id: "oa-atlas", label: "Map", short: "Map" },
   { id: "oa-mechanism", label: "How a float works", short: "Floats" },
@@ -106,26 +106,14 @@ function CalypsoPage() {
               </span>
             </a>
           ))}
+          <Link to="/data" tabIndex={visible ? 0 : -1}>
+            <span className="oa-nav-long">Download data</span>
+            <span className="oa-nav-short" aria-hidden="true">
+              Data
+            </span>
+          </Link>
         </div>
       </nav>
-
-      {/* The tools at the top right: the date and the data page. */}
-      <div className="oa-tools">
-        <DateButton />
-        <Link to="/data" className="oa-time-btn oa-data-link">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <path
-              d="M12 4v11M7 10l5 5 5-5M5 20h14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>Download Data</span>
-        </Link>
-      </div>
 
       <header id="oa-threshold" className="oa-hero">
         <div className="oa-hero-sea" aria-hidden="true">
@@ -249,19 +237,12 @@ function CalypsoPage() {
             Why only 100? Argo has about 3,800 floats at work. Every dot here carries its whole
             dive, often close to a thousand readings, and loading that for all of them would make
             this page painfully slow. We&rsquo;re a small student project, so we show 100, picked by
-            chance. To see where these same floats were in an earlier month, use the date button at
-            the top right.
+            chance.
           </p>
         </div>
         <MapWindow />
         {/* About this data: small numbers under the map, each clickable. */}
         <dl id="oa-stats" className="oa-stats oa-stats-under"></dl>
-        <aside id="oa-inspector" className="oa-inspector" aria-live="polite">
-          <p className="oa-inspector-empty">
-            <span aria-hidden="true">&#8593;</span> Pick a float on the map and its readings show up
-            here.
-          </p>
-        </aside>
       </section>
 
       <section id="oa-mechanism" className="oa-section">
@@ -285,9 +266,10 @@ function CalypsoPage() {
           <figure className="oa-plate">
             <div id="oa-cycle-anim" className="oa-cycle-anim"></div>
             <figcaption>
-              The ten-day loop. Click a numbered step to go to it. As the float rises it measures
-              temperature and salinity, drawn in on the right. <span id="oa-cycle-float"></span>{" "}
-              Based on the Argo cycle diagram by Thomas Haessig.
+              The ten-day loop; tap the figure to pause or play it. As the float rises it measures
+              temperature and salinity, drawn in on the right. This is a drawing: the two curves
+              have the usual shapes and aren&rsquo;t one float&rsquo;s readings. Based on the Argo
+              cycle diagram by Thomas Haessig.
               <span className="oa-phone-only"> Swipe the figure sideways to see all of it.</span>
             </figcaption>
           </figure>
@@ -423,17 +405,11 @@ function CalypsoPage() {
               Past positions come from Ifremer&rsquo;s ERDDAP server. A short check code is saved
               with the data, so anyone can confirm later that not a single number has changed. For a
               float&rsquo;s complete official record (its launch, every dive, all its charts and
-              files), each float log links to its page on{" "}
+              files), each float’s pop-up links to its page on{" "}
               <a href="https://fleetmonitoring.euro-argo.eu/" target="_blank" rel="noopener">
                 Euro-Argo Fleet Monitoring
               </a>
               .
-            </p>
-            <p>
-              The date button shows the same floats in earlier months, back to when the first of
-              them was launched. Each one sits where its first dive of that month ended, with the
-              first good temperature reading within 10 dbar of the surface. Picking one reads that
-              dive&rsquo;s original file from the archive.
             </p>
             <p id="oa-data-status" className="oa-data-status"></p>
           </div>
@@ -441,15 +417,18 @@ function CalypsoPage() {
           <div className="oa-how-block">
             <h3>The graphs</h3>
             <p>
-              When you pick a float, the server reads every dive it has made from its Argo file and
-              draws the same seven graphs as{" "}
+              When you pick a float, the server reads every dive it has made from its Argo file,
+              together with any newer dive Argo has just received, and draws the same seven graphs
+              as{" "}
               <a href="https://fleetmonitoring.euro-argo.eu/" target="_blank" rel="noopener">
                 Euro-Argo Fleet Monitoring
               </a>
-              . Ranges and counts use every good reading. To keep the page light, the lines use one
-              real reading, never an average, for every 5 dbar near the surface and every 20 deep
-              down, plus each dive&rsquo;s highest and lowest values. Between two readings a section
-              is filled in along a straight line, unless they are more than 150 dbar apart.
+              . You can also choose a single year; the graphs are then drawn again from that
+              year&rsquo;s dives alone. Ranges and counts use every good reading. To keep the page
+              light, the lines use one real reading, never an average, for every 5 dbar near the
+              surface and every 20 deep down, plus each dive&rsquo;s highest and lowest values.
+              Between two readings a section is filled in along a straight line, unless they are
+              more than 150 dbar apart.
             </p>
             <p>
               Density is potential density from{" "}
@@ -507,11 +486,11 @@ function CalypsoPage() {
           <div className="oa-how-block">
             <h3>Privacy</h3>
             <p>
-              No accounts, cookies, ads or trackers, and the fonts come from this site. Your browser
-              keeps only your name, if you gave one. Questions you ask go to the language model,
-              then get saved for this project with a random tag for your visit (like
-              &ldquo;blue-otter-42&rdquo;) and your name only if you type one in. Nobody else sees
-              them on the site.
+              No accounts, cookies, ads or trackers, and the fonts come from this site. Questions
+              you ask go to the language model, then get saved for this project with a random tag
+              for your visit (like &ldquo;blue-otter-42&rdquo;). Nobody else sees them on the site.
+              &ldquo;Listen&rdquo; uses your browser&rsquo;s own voice; some browsers send the text
+              to their maker to speak it.
             </p>
           </div>
 

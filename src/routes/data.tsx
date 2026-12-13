@@ -1,12 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { DateButton, MapWindow } from "@/calypso/MapParts";
+import { MapWindow } from "@/calypso/MapParts";
 import { bootDataPage } from "@/calypso/site/dataPage";
 
 const TITLE = "Download data: calypso";
 const DESCRIPTION =
-  "Sort, filter and download the readings of 100 Argo ocean floats as PDF, CSV, Excel or TXT.";
+  "Download what 100 Argo ocean floats measured: a report with graphs (PDF) or the readings (CSV).";
 
 export const Route = createFileRoute("/data")({
   head: () => ({
@@ -35,17 +35,14 @@ function DataPage() {
           <span aria-hidden="true">&#8592;</span> <em>calypso</em>
         </Link>
       </nav>
-      <div className="oa-tools">
-        <DateButton />
-      </div>
 
       <section className="oa-section oa-atlas-section">
         <div className="oa-atlas-head">
           <span className="oa-eyebrow">THE DATA</span>
           <h1>Download the data</h1>
           <p>
-            Pick a float on the map or in the table to download it, or download the whole table the
-            way you sorted it. Right before a file is made, we ask Argo for newer dives.
+            Pick a float on the map or in the table. You get a report with its graphs (PDF) or its
+            readings (CSV), made from Argo&rsquo;s newest data the moment you ask.
           </p>
         </div>
         <MapWindow />
@@ -57,8 +54,8 @@ function DataPage() {
               placeholder="Float number or data centre"
               aria-label="Filter by float number or data centre"
             />
-            <button type="button" className="oa-pill oa-pill-solid oa-data-all" disabled>
-              Download all
+            <button type="button" className="oa-pill oa-data-all" disabled>
+              Save this table (CSV)
             </button>
           </div>
           <table>
@@ -69,10 +66,9 @@ function DataPage() {
             No float matches that.
           </p>
           <p className="oa-data-foot">
-            <span className="oa-data-checked"></span> Each line is a float&rsquo;s newest complete
-            dive. The small curves are its temperature from the surface (left) to about 2,000 metres
-            (right), all on one scale from &minus;2 to 32 &deg;C. Pressure in dbar is about depth in
-            metres. Data from the{" "}
+            Each line is a float&rsquo;s newest complete dive. The small curves are its temperature
+            from the surface (left) to about 2,000 metres (right), all on one scale from &minus;2 to
+            32 &deg;C. Pressure in dbar is about depth in metres. Data from the{" "}
             <a href="https://doi.org/10.17882/42182" target="_blank" rel="noopener">
               Argo GDAC
             </a>

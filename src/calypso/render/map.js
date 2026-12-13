@@ -26,7 +26,7 @@ export async function createMap(container, floats, pick) {
   svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
   svg.setAttribute('tabindex', '0');
   svg.setAttribute('role', 'application');
-  svg.setAttribute('aria-label', `Map of ${floats.length} Argo floats. Left and right arrow keys go from float to float, Escape closes the float.`);
+  svg.setAttribute('aria-label', `Map of ${floats.length} Argo floats. Left and right arrow keys go from float to float, Enter opens one.`);
   container.appendChild(svg);
 
   const projection = geoEquirectangular().fitSize([width, height], { type: 'Sphere' });
@@ -81,14 +81,12 @@ export async function createMap(container, floats, pick) {
   const place = (m) => m.at.setAttribute('transform', `translate(${m.x},${m.y}) scale(${scale})`);
 
   function drawFloats(entrance) {
-    // In the past: no day/night line, which is for right now.
-    svg.classList.toggle('is-past', !!floats[0]?.past);
     markersByWmo.forEach((tileMarkers, t) => {
       tileMarkers.clear();
       floatGroups[t].replaceChildren();
       floats.forEach((f, i) => {
         const [x, y] = projection([f.lon, f.lat]);
-        const marker = makeFloatMarker(f, bobFor(f, isLive && !f.past, new Date()));
+        const marker = makeFloatMarker(f, bobFor(f, isLive, new Date()));
         if (entrance) {
           // Staggered per float.
           marker.g.classList.add('oa-marker-spawn');
@@ -161,17 +159,20 @@ export async function createMap(container, floats, pick) {
     if (event.pointerType !== 'touch') hover(event.buttons ? null : floatAt(event));
   };
   const onLeave = () => hover(null);
-  // Arrow keys go through the floats from west to east.
+  // Arrow keys go through the floats from west to east; Enter opens one.
+  let aimed = null;
   const onKey = (event) => {
     if (event.key === 'Escape') { selectedFloatId.value = null; return; }
+    if (event.key === 'Enter' && aimed) { event.preventDefault(); pick(aimed.wmo); return; }
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
     const eastward = [...floats].sort((a, b) => a.lon - b.lon);
-    const i = eastward.findIndex((f) => f.wmo === selectedFloatId.value);
-    const next = eastward[i < 0 ? 0 : (i + step + eastward.length) % eastward.length];
-    pick(next.wmo, false);
-    if (zoomTransform(svg).k > 1) select(svg).call(zoomBehavior.translateTo, ...projection([next.lon, next.lat]));
+    const i = eastward.indexOf(aimed);
+    aimed = eastward[i < 0 ? 0 : (i + step + eastward.length) % eastward.length];
+    hover(aimed.wmo);
+    svg.setAttribute('aria-label', `Float ${aimed.wmo}, ${aimed.surfaceTempC.toFixed(1)} °C at the surface. Enter opens it.`);
+    if (zoomTransform(svg).k > 1) select(svg).call(zoomBehavior.translateTo, ...projection([aimed.lon, aimed.lat]));
   };
   svg.addEventListener('click', onClick);
   // The focus ring is for the keyboard only.
@@ -206,7 +207,6 @@ export async function createMap(container, floats, pick) {
   return {
     svg,
     hover, // makes one float's dot bigger; null for none
-    redraw: () => drawFloats(false),
     // The average current at about 1,000 m, or null for none.
     currents: (field) => {
       const { flows, heads } = field ? currentPaths(field, width) : { flows: [], heads: '' };

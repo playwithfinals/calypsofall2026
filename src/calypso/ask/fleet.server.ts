@@ -3,8 +3,9 @@
 // (scripts/build-floats.ts) keeps 100 of them up to date (nextFloats), each
 // with a complete profile (isComplete) and picked by chance (shuffled).
 // "Ask this float" uses the same reader for a float's newest file.
-import { COLUMNS, parseArgoProfile, parseErddapCsv } from "./argoServers.server";
+import { parseArgoProfile } from "./argoServers.server";
 import type { FloatData } from "./liveFloat.server";
+import { readNetcdf } from "./netcdf.server";
 
 const INDEX_URLS = [
   "https://data-argo.ifremer.fr/ar_index_this_week_prof.txt",
@@ -179,8 +180,13 @@ export function shuffled<T extends { wmo: number }>(floats: T[]): T[] {
 const round = (v: number, digits: number) => Number(v.toFixed(digits));
 
 // A float as it's written in the data file.
-export const toRow = (f: FloatData, track: FloatData["trajectory"]) => ({
+export const toRow = (
+  f: FloatData,
+  track: FloatData["trajectory"],
+  launched: string | null = null,
+) => ({
   wmo: f.wmo,
+  launched, // the day it was put in the water
   dac: f.dac,
   mode: f.mode,
   file: f.file,
@@ -271,7 +277,7 @@ export async function nextFloats(
           const known = tracks.get(old.wmo) ?? [];
           const track = known.length >= MIN_TRACK ? known : old.trajectory;
           if (!dive) return old;
-          const row = toRow(dive, withDive(track, dive));
+          const row = toRow(dive, withDive(track, dive), old.launched);
           return rowIsComplete(row) ? row : old;
         }),
       )),
@@ -290,9 +296,30 @@ export async function nextFloats(
     if (!dive || !isComplete(dive)) continue;
     const track = (await fetchTracks([f.wmo], fetchImpl, now).catch(() => null))?.get(f.wmo) ?? [];
     const row = toRow(dive, withDive(track, dive));
-    if (row.trajectory.length >= MIN_TRACK && rowIsComplete(row)) alive.push(row);
+    if (row.trajectory.length < MIN_TRACK || !rowIsComplete(row)) continue;
+    alive.push({ ...row, launched: await readLaunch(f.wmo, f.dac, fetchImpl) });
   }
   return [...alive, ...silent].slice(0, COUNT);
+}
+
+// The day a float was deployed, from Argo's file about the float itself. Null if
+// that can't be read (some are in a newer format than our reader knows).
+async function readLaunch(wmo: number, dac: string, fetchImpl: typeof fetch) {
+  for (const base of FILE_SERVERS) {
+    try {
+      const res = await fetchImpl(`${base}${dac}/${wmo}/${wmo}_meta.nc`, {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const date = (
+        (readNetcdf(await res.arrayBuffer()).read("LAUNCH_DATE") as string[] | null) ?? []
+      ).join("");
+      const m = /^((?:19|20)\d\d)(\d\d)(\d\d)/.exec(date);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    } catch {
+      // try the next server
+    }
+  }
+  return null;
 }
 
 // A drift track that ends at this dive. ERDDAP can be a few hours behind.
@@ -356,67 +383,4 @@ export async function fetchTracks(
   const res = await fetchImpl(erddapUrl(query), { signal: AbortSignal.timeout(90_000) });
   if (!res.ok) throw new Error(`ERDDAP ${res.status}`);
   return parseTracks(await res.text());
-}
-
-export type SurfaceDive = {
-  wmo: number;
-  cycle: number;
-  time: string;
-  lat: number;
-  lon: number;
-  temp: number;
-};
-
-// For the date button's data file: every dive these floats ever made, with
-// the shallowest good temperature within 10 dbar of the surface, from
-// ERDDAP. Dives without one are left out.
-export async function fetchSurface(
-  wmos: number[],
-  fetchImpl: typeof fetch = fetch,
-): Promise<SurfaceDive[]> {
-  const query = `platform_number,${COLUMNS}&platform_number=~"${wmos.join("|")}"&pres<=10&direction="A"&position_qc=~"[12]"`;
-  const res = await fetchImpl(erddapUrl(query), { signal: AbortSignal.timeout(180_000) });
-  if (!res.ok) throw new Error(`ERDDAP ${res.status}`);
-  const dives = new Map<string, string[]>();
-  for (const line of (await res.text()).trim().split("\n").slice(2)) {
-    const [wmo, cycle] = line.split(",", 2);
-    const key = `${wmo}_${Number(cycle)}`;
-    if (!dives.has(key)) dives.set(key, []);
-    dives.get(key)!.push(line.slice(line.indexOf(",") + 1));
-  }
-  const out: SurfaceDive[] = [];
-  for (const [key, rows] of dives) {
-    const p = parseErddapCsv(["header", "units", ...rows].join("\n"));
-    if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) continue;
-    const [wmo, cycle] = key.split("_").map(Number) as [number, number];
-    out.push({
-      wmo,
-      cycle,
-      time: p.time,
-      lat: p.lat,
-      lon: p.lon,
-      temp: p.readings[0]!.temperatureC,
-    });
-  }
-  return out;
-}
-
-// One past dive for the date button: its original file from the archive and
-// the drift that led up to it. Old files are "D" (checked by an expert);
-// recent ones may still be "R".
-export async function readPastDive(
-  wmo: number,
-  cycle: number,
-  dac: string,
-  fetchImpl: typeof fetch = fetch,
-) {
-  const name = `${wmo}_${String(cycle).padStart(3, "0")}.nc`;
-  const file = (kind: string) => `${dac}/${wmo}/profiles/${kind}${name}`;
-  const f = await readProfileFile(wmo, file("D"), fetchImpl).catch(() =>
-    readProfileFile(wmo, file("R"), fetchImpl),
-  );
-  if (!f) return null;
-  const here = { lat: f.lat, lon: f.lon, time: f.time };
-  const tracks = await fetchTracks([wmo], fetchImpl, Date.parse(f.time)).catch(() => null);
-  return toRow(f, tracks?.get(wmo) ?? [here]);
 }

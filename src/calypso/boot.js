@@ -3,7 +3,7 @@
 import { createInfoPanel } from './render/panel.js';
 import { startMap, withData } from './site/mapView.js';
 import { wireThresholdNav } from './site/threshold.js';
-import { onFullscreenChange } from './site/fullscreen.js';
+import { createFloatSheet } from './site/floatSheet.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
 import { selectedFloatId } from './state/store.js';
 import { wireLifeCharts } from './site/lifeCharts.js';
@@ -12,7 +12,7 @@ import { wireDriftReplay } from './site/driftReplay.js';
 import { wireListen } from './site/listen.js';
 import { wireCycleAnim } from './site/cycleAnim.js';
 import { wireSources } from './site/sources.js';
-import { wireProfile } from './site/profile.js';
+import { wireShells } from './site/shells.js';
 import { wireProvenance } from './site/provenance.js';
 
 export const bootCalypso = () => withData(start);
@@ -26,6 +26,7 @@ function start() {
   };
 
   disposers.push(wireListen());
+  for (const sea of document.querySelectorAll('.oa-hero-sea, .oa-footer-sea')) disposers.push(wireShells(sea));
 
   // Two Argo Program videos. Nothing loads from YouTube until clicked.
   mountInto('oa-video-mount', createLiteYoutube('WGbanFvBX38', 'Argo Floats: How Do We Measure the Ocean?'));
@@ -33,46 +34,34 @@ function start() {
 
   wireThresholdNav();
 
-  // The numbers under the map are about today's floats, so they step aside
-  // for a past month. The float someone is reading is left alone when a newer
-  // dive comes in.
   const stats = document.getElementById('oa-stats');
-  const view = startMap({
-    onMonth: (inPast) => { stats.hidden = inPast; },
-    onNewer: (updated) => { if (updated.length) renderStats(stats, view.today); },
-    isBusy: (wmo) => wmo === selectedFloatId.value,
+  let panel = null;
+  const view = startMap(() => {
+    renderStats(stats, view.floats);
+    panel?.refresh();
   });
   const { floats } = view;
   renderStats(stats, floats);
 
-  // The float log sits under the map, and moves into the map only in
-  // fullscreen.
-  const uiLayer = document.getElementById('oa-map-ui');
-  const inspector = document.getElementById('oa-inspector') || uiLayer;
-  disposers.push(createInfoPanel(inspector, floats));
-  const placePanel = () => {
-    const panel = document.querySelector('.oa-panel');
-    if (!panel) return;
-    const fs = document.fullscreenElement || document.webkitFullscreenElement;
-    (fs ? uiLayer : inspector).appendChild(panel);
-  };
-  disposers.push(wireDriftReplay(document.getElementById('oa-inspector'), floats));
-  disposers.push(wireLifeCharts(document.getElementById('oa-inspector'), floats));
-  disposers.push(wireAskFloat(document.getElementById('oa-inspector'), floats));
-  disposers.push(wireSources(floats, document.getElementById('oa-inspector')));
+  // Everything about the picked float, in a pop-up.
+  const sheet = createFloatSheet();
+  panel = createInfoPanel(sheet, floats);
+  disposers.push(panel.dispose);
+  disposers.push(wireLifeCharts(sheet, floats));
+  disposers.push(wireDriftReplay(sheet.part('drift'), floats));
+  disposers.push(wireAskFloat(sheet, floats));
+  disposers.push(wireSources(floats, sheet.part('source')));
+  disposers.push(sheet.wire(), sheet.dispose);
   disposers.push(wireProvenance(floats));
-  disposers.push(wireProfile());
 
-  // The ten-day cycle animation (its curves are one float's real readings).
-  disposers.push(wireCycleAnim(document.getElementById('oa-cycle-anim'), floats[0]));
-  disposers.push(onFullscreenChange(placePanel));
+  // The ten-day cycle animation, a drawing.
+  disposers.push(wireCycleAnim(document.getElementById('oa-cycle-anim')));
 
   return () => {
     view.dispose();
     disposers.forEach((d) => d?.());
     selectedFloatId.value = null;
     appended.forEach((el) => el.remove());
-    uiLayer?.replaceChildren();
   };
 }
 

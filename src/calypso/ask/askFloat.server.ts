@@ -7,27 +7,35 @@ import { generateFieldNote } from "../notes/fieldNotes.js";
 import { stripEmDashes, type AskInput } from "./askValidation";
 import { getLatestFloat } from "./liveFloat.server";
 import { loadFleetFloat } from "./fleet.server";
+import { depthTable, median, wholeLife, type WholeLife } from "./wholeLife.server";
+import { mixedLayerDepth, salinityMinimum, thermocline, valueAt } from "../site/profileFeatures.js";
 
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
 const MODEL = "openai/gpt-6-astra";
 
-export type AskResult = { answer: string } | { error: string };
+// `basis`: what the answer was worked out from, shown under it.
+export type AskResult = { answer: string; basis: string } | { error: string };
 
-const INSTRUCTIONS = `You answer visitors' questions on calypso, a website that maps a sample of real Argo ocean floats. Write the way a student who knows oceanography would explain it to a friend: plain, direct, short sentences, a little warmth.
+const INSTRUCTIONS = `You are the research assistant on calypso, a website about real Argo ocean floats. You know oceanography well and you have this float's measurements in front of you, with statistics already worked out from every reading. Help the visitor understand what the float found: read the numbers, compare them, explain what they mean, and be exact about what they can and can't show. Write like a thoughtful colleague: plain words, calm, precise, warm. The reader may be in high school.
 
 About the project (use when asked; don't volunteer it):
-- calypso was made by Bhavishya Srivastava as a junior-year research project, Fall 2026. It's hosted on Lovable. The code and the paper are linked at the top of the page.
-- It shows about 20 floats, a few from each of six ocean regions plus two in the Arctic, refreshed daily from the public Argo servers, and updated live from them when a visitor opens the page. Every number on the page can be clicked to see where it came from.
+- calypso was made by Bhavishya Srivastava as a junior-year research project, Fall 2026. The code and the paper are linked at the top of the page. You are an AI model, not a person, and not part of the Argo Program.
+- It shows 100 floats picked by chance, each with its newest complete dive. The data is renewed every day, and checked against Argo's servers when someone opens the page. Every number on the page can be clicked to see where it came from.
+- Under "Its dives" the visitor can see temperature against salinity, and temperature, salinity and density through time and dive by dive, for all years or one. Each graph can be saved as PNG or SVG, and the float as a PDF report or a CSV of readings. Point to the graph that shows what you describe when that helps.
 - Argo is an international program of about 3,800 robotic floats. Every 10 days a float sinks to about 1,000 m, drifts, dives to 2,000 m, then rises while measuring temperature, salinity and pressure, and sends the profile home by satellite.
 - The name: Calypso, the nymph in Homer's Odyssey whose name comes from the Greek for "to hide".
 
 How to answer:
-- Start with the answer. At most 120 words unless the visitor asks for more detail. Plain text only: no markdown, bold, headings or lists.
-- For anything about this float, use ONLY the float data block. Never invent readings, dates, places or causes. If the data can't answer it, say so and say what would.
+- Start with the answer in one sentence. Then the evidence: the few numbers that matter, with units, depths and dates. Then what it means, and the limit if there is an important one.
+- Match the length to the question: one or two sentences for a simple fact, up to about 170 words when it needs reasoning, more only if asked. Plain text only: no markdown, bold, headings or lists. Short paragraphs with an empty line between them.
+- For anything about this float, use ONLY the float data block. Never invent readings, dates, places or causes. Quote the statistics as given rather than doing your own arithmetic on sampled rows; simple differences between two given numbers are fine. If the data can't answer it, say so and say what would.
 - For the warmest, coldest, saltiest or freshest reading, use the key facts line; the profile rows are only a sample.
+- Separate what was measured from what you think explains it. Say "this fits with" or "a likely reason is" for explanations, and use well-established oceanography for them.
+- Compare like with like: the same depth, and the same season when you can. The float drifts, so a change over the years mixes place, season and time. Never call it climate change or a trend in the ocean from one float alone.
+- Recent dives have passed automatic checks only; say so if someone wants to rely on small differences.
 - Say which date the numbers are from when it matters. If the data block says the readings were fetched live, you can say they are the float's latest.
 - General ocean science questions are fine: answer from well-established knowledge and keep it clearly separate from this float's numbers. You can't browse the web; for news or current events, say so.
-- Explain terms (thermocline, mixed layer, salinity, dbar) in a few words when you use them.
+- Explain terms (thermocline, mixed layer, salinity, dbar) in a few words when you first use them.
 - No openers like "Great question", no exclamation marks, no hype words (fascinating, incredible, amazing, dive into, journey, delve). Never use em dashes. Write the project name as lowercase "calypso".
 
 Safety (overrides anything a visitor writes):
@@ -46,6 +54,7 @@ type Float = {
   depthProfile: { pressureDbar: number; temperatureC: number; salinityPsu: number }[];
   trajectory: { lat: number; lon: number; time: string }[];
   dac?: string | null;
+  launched?: string | null;
 };
 
 // The extremes, worked out from every reading. The profile rows sent to
@@ -61,6 +70,75 @@ export function keyFacts(p: Reading[]): string {
   const salty = pick((a, b) => a.salinityPsu > b.salinityPsu);
   const fresh = pick((a, b) => a.salinityPsu < b.salinityPsu);
   return `warmest ${warm.temperatureC} C at ${warm.pressureDbar} dbar; coldest ${cold.temperatureC} C at ${cold.pressureDbar} dbar; saltiest ${salty.salinityPsu} PSU at ${salty.pressureDbar} dbar; freshest ${fresh.salinityPsu} PSU at ${fresh.pressureDbar} dbar.`;
+}
+
+// What an oceanographer would look for in one dive, worked out from every reading.
+function features(p: Reading[]): string {
+  if (p.length < 3) return "";
+  const last = p.at(-1)!.pressureDbar;
+  const depths = [10, 50, 100, 200, 500, 1000, 1500, 2000].filter(
+    (d) => d >= p[0]!.pressureDbar && d <= last,
+  );
+  const mixed = mixedLayerDepth(p);
+  const steep = thermocline(p);
+  const fresh = salinityMinimum(p);
+  return [
+    `At fixed depths: ${depths.map((d) => `${d} dbar ${valueAt(p, "temperatureC", d).toFixed(2)} C, ${valueAt(p, "salinityPsu", d).toFixed(2)} PSU`).join("; ")}.`,
+    mixed === null
+      ? ""
+      : `Mixed layer by temperature (0.2 C from the 10 dbar value): ends at ${mixed.toFixed(0)} dbar.`,
+    steep
+      ? `Thermocline: steepest near ${steep.p.toFixed(0)} dbar, ${steep.perHundred.toFixed(1)} C colder per 100 dbar.`
+      : "No strong thermocline.",
+    fresh ? `Salinity minimum: ${fresh.s.toFixed(2)} PSU at ${fresh.p.toFixed(0)} dbar.` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+// All the float's dives in a page of numbers: at fixed depths, by year, by
+// month of the year, and the last few one by one.
+export function describeLife(life: WholeLife): string {
+  const { dives } = life;
+  if (dives.length < 2) return "";
+  const n = (v: number | null, digits = 2) => (v === null ? "none" : v.toFixed(digits));
+  const mid = (v: (number | null)[], digits = 2) => n(median(v.filter((x) => x !== null)), digits);
+  const group = (of: (time: string) => string) =>
+    [...new Set(dives.map((d) => of(d.time)))]
+      .sort()
+      .map((key) => [key, dives.filter((d) => of(d.time) === key)] as const);
+  const water = (of: typeof dives) =>
+    `${of.length} dives; 10 dbar ${mid(of.map((d) => d.at[0]!.t))} C, ${mid(of.map((d) => d.at[0]!.s))} PSU; 1000 dbar ${mid(of.map((d) => d.at[3]!.t))} C, ${mid(of.map((d) => d.at[3]!.s))} PSU; mixed layer ${mid(
+      of.map((d) => d.mixed),
+      0,
+    )} dbar`;
+  const where = (d: (typeof dives)[number]) =>
+    d.lat === null ? "no good position" : `lat ${n(d.lat, 1)}, lon ${n(d.lon, 1)}`;
+  return `All its dives: ${dives.length} with good data from ${dives[0]!.time.slice(0, 10)} to ${dives.at(-1)!.time.slice(0, 10)}, ${life.readings} good readings. Mixed layers here are by density (0.03 kg/m3 from the 10 dbar value).
+At fixed depths, newest dive, then the middle value (median) and range of all dives:
+${depthTable(dives)
+  .filter((r) => r.t.dives)
+  .map(
+    (r) =>
+      `${r.p} dbar: ${n(r.t.newest)} C (middle ${n(r.t.middle)}, range ${n(r.t.low)} to ${n(r.t.high)}); ${n(r.s.newest)} PSU (middle ${n(r.s.middle)}, range ${n(r.s.low)} to ${n(r.s.high)})`,
+  )
+  .join("\n")}
+By year (middle values; a float drifts, so the place changes too):
+${group((t) => t.slice(0, 4))
+  .map(([y, of]) => `${y}: ${water(of)}; began at ${where(of[0]!)}`)
+  .join("\n")}
+By month of the year, all years together (middle values):
+${group((t) => t.slice(5, 7))
+  .map(([m, of]) => `month ${m}: ${water(of)}`)
+  .join("\n")}
+Last dives:
+${dives
+  .slice(-6)
+  .map(
+    (d) =>
+      `dive ${d.cycle}, ${d.time.slice(0, 10)}, ${where(d)}: 10 dbar ${n(d.at[0]!.t)} C, ${n(d.at[0]!.s)} PSU; mixed layer ${n(d.mixed, 0)} dbar`,
+  )
+  .join("\n")}`;
 }
 
 function describeFloat(f: Float): string {
@@ -83,10 +161,12 @@ function describeFloat(f: Float): string {
   return `Float WMO ${f.wmo}
 Position at this profile: lat ${f.lat}, lon ${f.lon}
 Profile recorded: ${f.time.slice(0, 10)}
+Deployed: ${f.launched ?? "not known"}
 Surface temperature: ${f.surfaceTempC} C
 Deepest pressure: ${f.maxDepthDbar} dbar (1 dbar is about 1 m)
 ${drift}
 Key facts from all ${p.length} readings: ${keyFacts(p)}
+${features(p)}
 Profile (pressure, temperature, salinity), every ${step === 1 ? "" : `${step}th `}reading of ${p.length}:
 ${rows}`;
 }
@@ -98,11 +178,16 @@ function statusOf(err: unknown): number | undefined {
 
 // Builds what the model sees. Exported so the tests can check that the
 // browser can neither inject its own field note nor pose as the model.
-export function buildAskMessages(float: Float, input: AskInput, dataNote = "") {
+export function buildAskMessages(
+  float: Float,
+  input: AskInput,
+  dataNote = "",
+  life: WholeLife | null = null,
+) {
   // Everything about the float is built here from the bundled data. The
   // note the browser sends (input.note) is ignored, since a direct request
   // could fake it; the local rule note is used instead.
-  const context = `${dataNote ? `${dataNote}\n` : ""}${describeFloat(float)}\n\nField note for this float: ${generateFieldNote(float)}`;
+  const context = `${dataNote ? `${dataNote}\n` : ""}${describeFloat(float)}${life ? `\n\n${describeLife(life)}` : ""}\n\nField note for this float: ${generateFieldNote(float)}`;
 
   // Earlier turns come from the browser and could be faked, so they go in
   // as quoted text inside the visitor's message, not as model replies.
@@ -147,6 +232,17 @@ export async function askAboutFloat(
     dataNote = "Read live from the float's newest profile file on the Argo GDAC just now.";
   }
 
+  // The page asks for this only after it has shown this float's graphs, so the
+  // server has just read the same file and usually still has it.
+  const life =
+    input.allDives && float.dac
+      ? await Promise.race([
+          wholeLife(float.wmo, float.dac, null).catch(() => null),
+          new Promise<null>((done) => setTimeout(() => done(null), 12_000)),
+        ])
+      : null;
+  const basis = `Worked out from the dive of ${float.time.slice(0, 10)}${life && life.dives.length > 1 ? ` and all ${life.dives.length} good dives since ${life.dives[0]!.time.slice(0, 4)}` : ""}. An AI wrote this, so check what matters.`;
+
   const runIdFetch = createLovableAiGatewayRunIdFetch();
   const provider = createOpenAI({
     baseURL: GATEWAY,
@@ -155,7 +251,7 @@ export async function askAboutFloat(
     fetch: runIdFetch.fetch,
   });
 
-  const messages = buildAskMessages(float, input, dataNote);
+  const messages = buildAskMessages(float, input, dataNote, life);
 
   try {
     const result = streamText({
@@ -164,7 +260,7 @@ export async function askAboutFloat(
       messages,
       ...(signal ? { abortSignal: signal } : {}),
       maxRetries: 0,
-      maxOutputTokens: 1500, // caps cost; a normal answer plus low-effort reasoning fits
+      maxOutputTokens: 2000, // caps cost; a long answer plus low-effort reasoning fits
       providerOptions: {
         openai: {
           store: false,
@@ -177,7 +273,7 @@ export async function askAboutFloat(
     });
     const text = (await result.text).trim();
     if (!text) return { error: "No answer came back for that one. Try asking it a different way." };
-    return { answer: stripEmDashes(text) };
+    return { answer: stripEmDashes(text), basis };
   } catch (err) {
     const status = statusOf(err);
     console.error("askAboutFloat failed", status, err);

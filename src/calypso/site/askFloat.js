@@ -1,37 +1,60 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { requestFloatAnswer } from '../ask/askFloat.functions';
-import { sessionTag, loadName } from './profile.js';
 
-const SUGGESTIONS = [
-  'What is this curve telling me?',
-  'Why does it get colder so fast?',
-  'Is this water salty or fresh?',
-];
+// Questions to start with, and after each answer the next ones not asked yet.
+function suggestions(f) {
+  const since = Number((f.launched ?? f.time).slice(0, 4));
+  return [
+    'What stands out in its newest dive?',
+    'Is this dive unusual for this float?',
+    since < new Date().getUTCFullYear() - 1 && `How has the water it meets changed since ${since}?`,
+    'How deep is the mixed layer, and why?',
+    'How do the seasons show here?',
+    'Is this water salty or fresh, and why?',
+    'What can’t this float tell me?',
+  ].filter(Boolean);
+}
 
-// "Ask this float": a small conversation box under the float log.
+// A tag for this visit (kept until the tab closes), e.g. "blue-otter-42",
+// so saved questions from one visit can be grouped. Not linked to anything.
+const WORDS_A = ['blue', 'deep', 'salty', 'calm', 'cold', 'warm', 'quiet', 'bright', 'misty', 'tidal'];
+const WORDS_B = ['otter', 'kelp', 'squid', 'gull', 'reef', 'whale', 'shell', 'crab', 'wave', 'seal'];
+function sessionTag() {
+  try {
+    let tag = sessionStorage.getItem('oa-session');
+    if (!tag) {
+      const r = (n) => Math.floor(Math.random() * n);
+      tag = `${WORDS_A[r(10)]}-${WORDS_B[r(10)]}-${String(r(100)).padStart(2, '0')}`;
+      sessionStorage.setItem('oa-session', tag);
+    }
+    return tag;
+  } catch {
+    return null;
+  }
+}
+
+// "Ask about this float": the research assistant beside the float's numbers.
 // Reads the selection signal, never writes it. History resets every
 // time a different float is picked.
-export function wireAskFloat(host, floats) {
-  if (!host) return () => {};
+export function wireAskFloat(sheet, floats) {
   const box = document.createElement('section');
   box.className = 'oa-ask';
-  box.hidden = true;
   box.innerHTML = `
     <div class="oa-ask-head">
-      <span class="oa-ask-title">Ask this float</span>
+      <h3 class="oa-ask-title">Ask about this float</h3>
       <button type="button" class="oa-ask-reset" hidden>Reset</button>
-      <span class="oa-ask-hint">Answers use only what it recorded, checked live with the Argo servers. Questions are saved for this research project.</span>
+      <span class="oa-ask-hint">An AI research assistant that reads this float’s own numbers. Questions are saved for this research project.</span>
     </div>
     <ol class="oa-ask-log" aria-live="polite"></ol>
     <div class="oa-ask-chips"></div>
     <form class="oa-ask-form">
       <input class="oa-ask-input" name="q" maxlength="400" autocomplete="off"
-        placeholder="Why is the surface so warm here?" aria-label="Ask a question about this float" />
+        placeholder="Ask a question" aria-label="Ask a question about this float" />
       <button class="oa-ask-send" type="submit">Ask</button>
     </form>
   `;
-  host.appendChild(box);
+  sheet.part('ask').appendChild(box);
   const log = box.querySelector('.oa-ask-log');
   const chips = box.querySelector('.oa-ask-chips');
   const form = box.querySelector('.oa-ask-form');
@@ -42,6 +65,7 @@ export function wireAskFloat(host, floats) {
   let history = [];
   let token = 0;
   let busy = false;
+  const asked = new Set();
 
   function addTurn(role, text, cls = '') {
     const li = document.createElement('li');
@@ -58,21 +82,27 @@ export function wireAskFloat(host, floats) {
     busy = true;
     send.disabled = true;
     input.value = '';
-    chips.hidden = true;
+    asked.add(q);
+    chips.replaceChildren();
     const myToken = token;
     addTurn('user', q);
     reset.hidden = false;
-    const pending = addTurn('assistant', 'Thinking about it…', 'oa-ask-pending');
+    const pending = addTurn('assistant', sheet.allDives ? 'Looking through its dives' : 'Reading its newest dive', 'oa-ask-pending');
     try {
-      const res = await requestFloatAnswer({
-        // The server writes its own field note from the dataset, so the
-        // page's copy isn't sent.
-        data: { wmo: selectedFloatId.value, question: q, history, session: sessionTag(), name: loadName() },
+      const data = { wmo: selectedFloatId.value, question: q, history, session: sessionTag(), allDives: !!sheet.allDives };
+      // If all dives are too much for the server, the newest one will do.
+      const res = await requestFloatAnswer({ data }).catch((e) => {
+        if (!data.allDives) throw e;
+        return requestFloatAnswer({ data: { ...data, allDives: false } });
       });
       if (myToken !== token) return;
       pending.classList.remove('oa-ask-pending');
       if ('answer' in res) {
         pending.textContent = res.answer;
+        const basis = document.createElement('li');
+        basis.className = 'oa-ask-basis';
+        basis.textContent = res.basis;
+        pending.after(basis);
         history = [...history, { role: 'user', text: q }, { role: 'assistant', text: res.answer }].slice(-6);
       } else {
         pending.textContent = res.error;
@@ -87,11 +117,21 @@ export function wireAskFloat(host, floats) {
       if (myToken === token) {
         busy = false;
         send.disabled = false;
+        offer();
       }
     }
   }
 
-  chips.innerHTML = SUGGESTIONS.map((s) => `<button type="button" class="oa-ask-chip">${s}</button>`).join('');
+  function offer() {
+    const f = floats.find((x) => x.wmo === selectedFloatId.value);
+    chips.replaceChildren(...(f ? suggestions(f) : []).filter((q) => !asked.has(q)).slice(0, 3).map((q) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'oa-ask-chip';
+      b.textContent = q;
+      return b;
+    }));
+  }
   const onChip = (e) => {
     const b = e.target.closest('.oa-ask-chip');
     if (b) ask(b.textContent);
@@ -108,7 +148,8 @@ export function wireAskFloat(host, floats) {
     busy = false;
     send.disabled = false;
     log.replaceChildren();
-    chips.hidden = false;
+    asked.clear();
+    offer();
     reset.hidden = true;
     input.value = '';
   };
@@ -116,10 +157,8 @@ export function wireAskFloat(host, floats) {
   reset.addEventListener('click', onReset);
 
   const stop = effect(() => {
-    const id = selectedFloatId.value;
+    void selectedFloatId.value; // a new float, a new conversation
     clear();
-    // Answers use a float's newest dive, so there's no asking about the past.
-    box.hidden = id == null || !!floats.find((f) => f.wmo === id)?.past;
   });
 
   return () => {

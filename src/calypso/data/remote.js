@@ -4,8 +4,9 @@
 // doesn't answer in time, the copy built into the site is used.
 const REPO = 'https://raw.githubusercontent.com/playwithfinals/calypsofall2026/lovable-sync/';
 
+// While working on the site (`vite dev`) it's always the copy in this folder.
 export async function fetchDataFile(path, { fallback = null, ms = 6000 } = {}) {
-  for (const url of [REPO + path, fallback].filter(Boolean)) {
+  for (const url of [!import.meta.env.DEV && REPO + path, fallback].filter(Boolean)) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
       if (res.ok) return await res.json();

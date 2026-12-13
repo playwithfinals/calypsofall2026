@@ -1,43 +1,5 @@
-// The map and the date button, used by the home page and the data page.
-// site/mapView.js brings them to life.
-
-// The one place to change the date (site/timeMachine.js).
-export function DateButton() {
-  return (
-    <div id="oa-time" className="oa-time" hidden>
-      <button type="button" className="oa-time-btn" aria-haspopup="dialog" aria-expanded="false">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <path
-            d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span>Today</span>
-      </button>
-      <div className="oa-time-card" role="dialog" aria-label="Change the date" hidden>
-        <label htmlFor="oa-time-range">Where these floats were</label>
-        <div className="oa-time-row">
-          <button type="button" data-step="-1" aria-label="One month back">
-            &#8249;
-          </button>
-          <input id="oa-time-range" className="oa-drift-range" type="range" min="0" max="1" />
-          <button type="button" data-step="1" aria-label="One month forward">
-            &#8250;
-          </button>
-        </div>
-        <output htmlFor="oa-time-range">Today</output>
-        <button type="button" className="oa-pill oa-time-back" hidden>
-          Back to today
-        </button>
-        <p id="oa-updated"></p>
-      </div>
-    </div>
-  );
-}
+// The map with its buttons and notes, used by the home page and the data page.
+// site/mapView.js brings it to life.
 
 export function MapWindow() {
   return (
@@ -57,7 +19,7 @@ export function MapWindow() {
           type="button"
           className="oa-map-reset"
           title="Reset the map"
-          aria-label="Reset the map: show the whole world and close the float details"
+          aria-label="Reset the map: show the whole world"
           onClick={() => window.dispatchEvent(new Event("calypso:map-reset"))}
         >
           {"\u21ba"}
@@ -81,10 +43,9 @@ export function MapWindow() {
           </svg>
         </button>
       </div>
-      {/* Which month is on the map, when it isn't today (see #oa-time). */}
-      <p id="oa-time-note" className="oa-time-note" aria-live="polite"></p>
-      <p id="oa-old-note" className="oa-time-note" aria-live="polite"></p>
-      <p id="oa-currents-note" className="oa-time-note" hidden>
+      <p id="oa-updated" className="oa-map-note"></p>
+      <p id="oa-old-note" className="oa-map-note" aria-live="polite"></p>
+      <p id="oa-currents-note" className="oa-map-note" hidden>
         The moving lines are the average current at about 1,000 metres, 2000 to 2025, worked out
         from how far Argo floats drift between dives. It is not today&rsquo;s current. Thin lines
         are under 1 cm a second, medium up to 4, thick ones faster. Places with too few drifts are

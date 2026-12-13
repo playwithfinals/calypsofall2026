@@ -1,5 +1,6 @@
-// Every dive a float has ever made, for the graphs under the map and in the
-// PDF. Argo keeps them in one file per float, <wmo>_prof.nc. Same rules as
+// Every dive a float has ever made, or one year of them, for the graphs, the PDF
+// and the CSV. Argo keeps them in one file per float, <wmo>_prof.nc; if a newer
+// dive is already in Argo's list, its own file is read too. Same rules as
 // everywhere else: adjusted values for modes A and D, raw ones for R, only
 // readings flagged 1 or 2, none above the water.
 //
@@ -7,6 +8,7 @@
 // light, the dives themselves are thinned: one real reading (never an average)
 // per 5 dbar down to 200, per 10 to 1,000 and per 20 below that, plus each
 // dive's highest and lowest temperature and salinity, so no odd reading hides.
+import { getFleetFloats } from "./fleet.server";
 import { readNetcdf } from "./netcdf.server";
 import { densityAt } from "./teos10.server";
 
@@ -30,6 +32,7 @@ export type Range = {
   to: number;
   off: number; // how many readings lie outside the axis
 };
+type Water = { p: number; t: number | null; s: number | null; d: number | null };
 export type LifeDive = {
   cycle: number;
   time: string;
@@ -38,6 +41,9 @@ export type LifeDive = {
   s: (number | null)[];
   d: (number | null)[];
   mixed: number | null; // depth of the mixed layer, dbar
+  lat: number | null;
+  lon: number | null;
+  at: Water[]; // the water at each of DEPTHS
   down?: true; // measured on the way down: nothing good on the way up
 };
 export type WholeLife = {
@@ -45,7 +51,17 @@ export type WholeLife = {
   file: string;
   readings: number; // good temperature readings in all dives
   dives: LifeDive[];
-  t: Range;
+  // The last of these dives with all its readings, unrounded.
+  newest: {
+    cycle: number;
+    time: string;
+    lat: number | null;
+    lon: number | null;
+    mode: string;
+    readings: Reading[];
+  } | null;
+  lastTime: string; // the last dive in the files, whatever its year or quality
+  t: Range | null;
   s: Range | null;
   d: Range | null;
 };
@@ -89,7 +105,51 @@ class Counts {
 
 const step = (p: number) => (p < 200 ? 5 : p < 1000 ? 10 : 20);
 
-type Reading = { p: number; t: number; s: number | null; d: number | null };
+export type Reading = { p: number; t: number; s: number | null; d: number | null };
+
+// The depths (dbar) at which dives are compared with each other.
+export const DEPTHS = [10, 100, 500, 1000, 1900];
+const GAP = 150; // dbar without a reading: nothing is worked out across it
+
+// The water at one depth: a straight line between the readings above and below.
+export function waterAt(all: Reading[], p: number, key: "t" | "s" | "d"): number | null {
+  let above: Reading | null = null;
+  for (const r of all) {
+    if (r[key] === null) continue;
+    if (r.p === p) return r[key];
+    if (r.p > p) {
+      if (!above || r.p - above.p > GAP) return null;
+      return above[key]! + ((p - above.p) / (r.p - above.p)) * (r[key]! - above[key]!);
+    }
+    above = r;
+  }
+  return null;
+}
+
+// The middle value: half of them are lower, half are higher.
+export function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const v = [...values].sort((a, b) => a - b);
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
+}
+
+// One line per depth: the newest of these dives beside all of them.
+export function depthTable(dives: LifeDive[]) {
+  return DEPTHS.map((p, i) => {
+    const of = (key: "t" | "s") => {
+      const v = dives.map((d) => d.at[i]![key]).filter((x) => x !== null);
+      return {
+        newest: dives.at(-1)?.at[i]![key] ?? null,
+        middle: median(v),
+        low: v.length ? Math.min(...v) : null,
+        high: v.length ? Math.max(...v) : null,
+        dives: v.length,
+      };
+    };
+    return { p, t: of("t"), s: of("s") };
+  });
+}
 
 // Which readings to send: the one nearest the middle of each step, and the extremes.
 export function thin(all: Reading[]): Reading[] {
@@ -137,125 +197,189 @@ export function mixedLayer(all: Reading[]): number | null {
   for (let k = i; k < r.length; k++) {
     if (r[k]!.d! < limit) continue;
     const up = k === i ? { p: 10, d: at10 } : r[k - 1]!;
+    if (r[k]!.p - up.p > GAP) return null; // it ends somewhere in between
     return up.p + ((limit - up.d!) / (r[k]!.d! - up.d!)) * (r[k]!.p - up.p);
   }
   return null; // mixed all the way down
 }
 
-export function parseWholeLife(buf: ArrayBuffer, wmo: number, file: string): WholeLife | null {
-  const nc = readNetcdf(buf);
-  const num = (n: string) => (nc.read(n) as number[] | null) ?? [];
-  const text = (n: string) => (nc.read(n) as string[] | null) ?? [];
-  const modes = text("DATA_MODE").join("");
-  const directions = text("DIRECTION").join("");
-  const timeQc = text("JULD_QC").join("");
-  const placeQc = text("POSITION_QC").join("");
-  const sampling = text("VERTICAL_SAMPLING_SCHEME");
-  const [cycles, juld, lats, lons] = ["CYCLE_NUMBER", "JULD", "LATITUDE", "LONGITUDE"].map(num) as [
-    number[],
-    number[],
-    number[],
-    number[],
-  ];
-  const [profiles = 0, levels = 0] = nc.vars.get("PRES")?.shape ?? [];
+const milli = (v: number) => Math.round(v * 1000);
 
-  // Values are read straight from the file: copying a 25 MB one costs memory.
-  const view = new DataView(buf);
-  const bytes = new Uint8Array(buf);
-  const column = (name: string, i: number) => {
-    const value = nc.vars.get(name);
-    const flag = nc.vars.get(`${name}_QC`);
-    if (!value || value.type !== 5 || !flag) return () => null;
-    const v0 = value.begin + i * levels * 4;
-    const f0 = flag.begin + i * levels;
-    return (k: number) => {
-      const q = bytes[f0 + k];
-      if (q !== 49 && q !== 50) return null; // "1" good, "2" probably good
-      const v = view.getFloat32(v0 + k * 4);
-      return Number.isFinite(v) && Math.abs(v) < FILL ? v : null;
-    };
-  };
-
-  const good = (q: string | undefined) => q === "1" || q === "2";
+export function parseWholeLife(
+  files: ArrayBuffer[],
+  wmo: number,
+  file: string,
+  year: number | null = null,
+): WholeLife {
   const [ts, ss, ds] = [new Counts(), new Counts(), new Counts()];
-  const milli = (v: number) => Math.round(v * 1000);
   const dives: LifeDive[] = [];
-  // The ways up first; a way down only counts for a dive without a good way up.
-  const order = Array.from({ length: profiles }, (_, i) => i);
-  const up = order.filter((i) => directions[i] !== "D");
-  const down = order.filter((i) => directions[i] === "D");
   const done = new Set<number>();
-  for (const i of [...up, ...down]) {
-    const isDown = directions[i] === "D";
-    if (isDown && done.has(cycles[i]!)) continue;
-    // The main profile only. A time Argo doubts isn't on a time axis.
-    if (!good(timeQc[i]) || !(juld[i]! < FILL)) continue;
-    const scheme = sampling[i]?.trim() ?? "";
-    if (scheme && !scheme.startsWith("Primary")) continue;
-    const adj = modes[i] === "A" || modes[i] === "D" ? "_ADJUSTED" : "";
-    const [p, t, s] = [
-      column(`PRES${adj}`, i),
-      column(`TEMP${adj}`, i),
-      column(`PSAL${adj}`, i),
-    ] as const;
-    // Density needs the place too (seawater's make-up differs between oceans).
-    const placed = good(placeQc[i]) && Math.abs(lats[i]!) <= 90 && Math.abs(lons[i]!) <= 360;
-    const density = placed ? densityAt(lons[i]!, lats[i]!) : null;
-    const all: Reading[] = [];
-    for (let k = 0; k < levels; k++) {
-      const [pk, tk, sk] = [p(k), t(k), s(k)];
-      if (pk === null || tk === null || pk < 0) continue;
-      const salty = sk !== null && sk >= 0 ? sk : null;
-      all.push({
-        p: pk,
-        t: tk,
-        s: salty,
-        d: density && salty !== null ? density(salty, tk, pk) : null,
+  let newest: WholeLife["newest"] = null;
+  let lastTime = "";
+  for (const buf of files) {
+    const nc = readNetcdf(buf);
+    const num = (n: string) => (nc.read(n) as number[] | null) ?? [];
+    const text = (n: string) => (nc.read(n) as string[] | null) ?? [];
+    const modes = text("DATA_MODE").join("");
+    const directions = text("DIRECTION").join("");
+    const timeQc = text("JULD_QC").join("");
+    const placeQc = text("POSITION_QC").join("");
+    const sampling = text("VERTICAL_SAMPLING_SCHEME");
+    const [cycles, juld, lats, lons] = ["CYCLE_NUMBER", "JULD", "LATITUDE", "LONGITUDE"].map(
+      num,
+    ) as [number[], number[], number[], number[]];
+    const [profiles = 0, levels = 0] = nc.vars.get("PRES")?.shape ?? [];
+
+    // Values are read straight from the file: copying a 25 MB one costs memory.
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    const column = (name: string, i: number) => {
+      const value = nc.vars.get(name);
+      const flag = nc.vars.get(`${name}_QC`);
+      if (!value || value.type !== 5 || !flag) return () => null;
+      const v0 = value.begin + i * levels * 4;
+      const f0 = flag.begin + i * levels;
+      return (k: number) => {
+        const q = bytes[f0 + k];
+        if (q !== 49 && q !== 50) return null; // "1" good, "2" probably good
+        const v = view.getFloat32(v0 + k * 4);
+        return Number.isFinite(v) && Math.abs(v) < FILL ? v : null;
+      };
+    };
+
+    const good = (q: string | undefined) => q === "1" || q === "2";
+    // The ways up first; a way down only counts for a dive without a good way up.
+    const order = Array.from({ length: profiles }, (_, i) => i);
+    const up = order.filter((i) => directions[i] !== "D");
+    const down = order.filter((i) => directions[i] === "D");
+    for (const i of [...up, ...down]) {
+      const isDown = directions[i] === "D";
+      if (done.has(cycles[i]!) && (isDown || buf !== files[0])) continue;
+      // The main profile only. A time Argo doubts isn't on a time axis.
+      if (!good(timeQc[i]) || !(juld[i]! < FILL)) continue;
+      const time =
+        new Date(Date.UTC(1950, 0, 1) + juld[i]! * 86_400_000).toISOString().slice(0, 19) + "Z";
+      if (time > lastTime) lastTime = time;
+      if (year !== null && Number(time.slice(0, 4)) !== year) continue;
+      const scheme = sampling[i]?.trim() ?? "";
+      if (scheme && !scheme.startsWith("Primary")) continue;
+      const adj = modes[i] === "A" || modes[i] === "D" ? "_ADJUSTED" : "";
+      const [p, t, s] = [
+        column(`PRES${adj}`, i),
+        column(`TEMP${adj}`, i),
+        column(`PSAL${adj}`, i),
+      ] as const;
+      // Density needs the place too (seawater's make-up differs between oceans).
+      const placed = good(placeQc[i]) && Math.abs(lats[i]!) <= 90 && Math.abs(lons[i]!) <= 360;
+      const density = placed ? densityAt(lons[i]!, lats[i]!) : null;
+      const all: Reading[] = [];
+      for (let k = 0; k < levels; k++) {
+        const [pk, tk, sk] = [p(k), t(k), s(k)];
+        if (pk === null || tk === null || pk < 0) continue;
+        const salty = sk !== null && sk >= 0 ? sk : null;
+        all.push({
+          p: pk,
+          t: tk,
+          s: salty,
+          d: density && salty !== null ? density(salty, tk, pk) : null,
+        });
+      }
+      if (all.length < 5) continue;
+      done.add(cycles[i]!);
+      all.sort((a, b) => a.p - b.p);
+      for (const r of all) {
+        ts.add(milli(r.t));
+        if (r.s !== null) ss.add(milli(r.s));
+        if (r.d !== null) ds.add(milli(r.d));
+      }
+      if (!newest || time > newest.time)
+        newest = {
+          cycle: cycles[i]!,
+          time,
+          lat: placed ? lats[i]! : null,
+          lon: placed ? lons[i]! : null,
+          mode: modes[i] ?? "",
+          readings: all,
+        };
+      const sent = thin(all);
+      const mixed = mixedLayer(all);
+      dives.push({
+        cycle: cycles[i]!,
+        time,
+        p: sent.map((r) => Math.round(r.p * 10)),
+        t: sent.map((r) => milli(r.t)),
+        s: sent.map((r) => (r.s === null ? null : milli(r.s))),
+        d: sent.map((r) => (r.d === null ? null : milli(r.d))),
+        mixed: mixed === null ? null : Math.round(mixed),
+        lat: placed ? lats[i]! : null,
+        lon: placed ? lons[i]! : null,
+        at: DEPTHS.map((depth) => ({
+          p: depth,
+          t: waterAt(all, depth, "t"),
+          s: waterAt(all, depth, "s"),
+          d: waterAt(all, depth, "d"),
+        })),
+        ...(isDown && { down: true as const }),
       });
     }
-    if (all.length < 5) continue;
-    done.add(cycles[i]!);
-    all.sort((a, b) => a.p - b.p);
-    for (const r of all) {
-      ts.add(milli(r.t));
-      if (r.s !== null) ss.add(milli(r.s));
-      if (r.d !== null) ds.add(milli(r.d));
-    }
-    const sent = thin(all);
-    const mixed = mixedLayer(all);
-    dives.push({
-      cycle: cycles[i]!,
-      time: new Date(Date.UTC(1950, 0, 1) + juld[i]! * 86_400_000).toISOString().slice(0, 19) + "Z",
-      p: sent.map((r) => Math.round(r.p * 10)),
-      t: sent.map((r) => milli(r.t)),
-      s: sent.map((r) => (r.s === null ? null : milli(r.s))),
-      d: sent.map((r) => (r.d === null ? null : milli(r.d))),
-      mixed: mixed === null ? null : Math.round(mixed),
-      ...(isDown && { down: true as const }),
-    });
   }
-  const t = ts.range(0.01);
-  if (!t || !dives.length) return null;
   dives.sort((a, b) => (a.time < b.time ? -1 : 1));
-  return { wmo, file, readings: ts.total, dives, t, s: ss.range(0.01), d: ds.range(0.05) };
+  return {
+    wmo,
+    file,
+    readings: ts.total,
+    dives,
+    newest,
+    lastTime,
+    t: ts.range(0.01),
+    s: ss.range(0.01),
+    d: ds.range(0.05),
+  };
 }
 
-export async function readWholeLife(
-  wmo: number,
-  dac: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<WholeLife | null> {
-  const file = `${dac}/${wmo}/${wmo}_prof.nc`;
+async function read(file: string, fetchImpl: typeof fetch): Promise<ArrayBuffer> {
   let lastError: unknown = null;
   for (const base of SERVERS) {
     try {
       const res = await fetchImpl(base + file, { signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (!res.ok) throw new Error(`${res.status}`);
-      if (Number(res.headers.get("content-length")) > MAX_BYTES) return null;
-      return parseWholeLife(await res.arrayBuffer(), wmo, file);
+      if (Number(res.headers.get("content-length")) > MAX_BYTES) throw new Error("too big");
+      return await res.arrayBuffer();
     } catch (e) {
       lastError = e;
     }
   }
   throw lastError;
+}
+
+export async function readWholeLife(
+  wmo: number,
+  dac: string,
+  year: number | null = null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<WholeLife> {
+  const file = `${dac}/${wmo}/${wmo}_prof.nc`;
+  const [all, week] = await Promise.all([
+    read(file, fetchImpl),
+    getFleetFloats(fetchImpl).catch(() => null), // without it, the one file will do
+  ]);
+  const life = parseWholeLife([all], wmo, file, year);
+  const newer = week?.floats.find((f) => f.wmo === wmo);
+  if (!newer || Date.parse(newer.time) < Date.parse(life.lastTime) + 3_600_000) return life;
+  const extra = await read(newer.file, fetchImpl).catch(() => null);
+  return extra ? parseWholeLife([all, extra], wmo, file, year) : life;
+}
+
+// The last few, for ten minutes: after the graphs someone often wants the file.
+const kept = new Map<string, { at: number; life: Promise<WholeLife> }>();
+export function wholeLife(wmo: number, dac: string, year: number | null): Promise<WholeLife> {
+  const key = `${dac}/${wmo}/${year}`;
+  const hit = kept.get(key);
+  if (hit && Date.now() - hit.at < 600_000) return hit.life;
+  const life = readWholeLife(wmo, dac, year);
+  kept.delete(key);
+  kept.set(key, { at: Date.now(), life });
+  if (kept.size > 4) kept.delete(kept.keys().next().value!);
+  life.catch(() => kept.delete(key));
+  return life;
 }

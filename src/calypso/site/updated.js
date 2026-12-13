@@ -1,4 +1,4 @@
-// The clock in the date button's card: how long ago the daily data job ran,
+// The clock under the map: how long ago the daily data job ran,
 // e.g. "Data updated 3 hours ago", or Argo was last asked for newer dives.
 // Ticks every minute; the exact time is in the tooltip.
 export function wireUpdated(el, iso, what = 'Data updated') {

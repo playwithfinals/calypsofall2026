@@ -1,12 +1,14 @@
 // The data page (markup: src/routes/data.tsx): the same map as the home page,
 // and under it a table of the floats on it. Click a heading to sort, type to
 // filter. Picking a float, on the map or in the table, brings up its download
-// button; the button above the table saves the rows shown, in that order.
+// button; the button above the table saves the table as it is shown.
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { tempColor } from '../theme.js';
 import { startMap, withData } from './mapView.js';
+import { toCsv } from './csv.js';
 import { wireDownload } from './download.js';
+import { keep } from './save.js';
 import { onFullscreenChange } from './fullscreen.js';
 
 export const bootDataPage = () => withData(start);
@@ -14,16 +16,16 @@ export const bootDataPage = () => withData(start);
 const number = (v, digits) => v.toFixed(digits).replace('-', '−');
 
 // `value` is what to sort by and `text` what to show. `down` columns start with
-// the highest. `dive` columns need the whole dive, which a past month doesn't
-// have until a float is picked.
+// the highest.
 const COLUMNS = [
   { key: 'wmo', name: 'Float', value: (f) => f.wmo, text: (f) => String(f.wmo) },
+  { key: 'launched', name: 'Deployed', down: true, value: (f) => f.launched ?? '', text: (f) => f.launched ?? '' },
   { key: 'time', name: 'Came up (UTC)', down: true, value: (f) => f.time, text: (f) => f.time.slice(0, 16).replace('T', ' ') },
   { key: 'temp', name: 'Surface °C', down: true, value: (f) => f.surfaceTempC, text: (f) => number(f.surfaceTempC, 1) },
   { key: 'lat', name: 'Latitude', down: true, value: (f) => f.lat, text: (f) => number(f.lat, 2) },
   { key: 'lon', name: 'Longitude', value: (f) => f.lon, text: (f) => number(f.lon, 2) },
-  { key: 'deep', name: 'Deepest, dbar', down: true, dive: true, value: (f) => f.maxDepthDbar, text: (f) => Math.round(f.maxDepthDbar).toLocaleString('en-US') },
-  { key: 'count', name: 'Readings', down: true, dive: true, value: (f) => f.depthProfile.length, text: (f) => f.depthProfile.length.toLocaleString('en-US') },
+  { key: 'deep', name: 'Deepest, dbar', down: true, value: (f) => f.maxDepthDbar, text: (f) => Math.round(f.maxDepthDbar).toLocaleString('en-US') },
+  { key: 'count', name: 'Readings', down: true, value: (f) => f.depthProfile.length, text: (f) => f.depthProfile.length.toLocaleString('en-US') },
   { key: 'dac', name: 'Data centre', value: (f) => f.dac ?? '', text: (f) => f.dac ?? '' },
 ];
 const column = (key) => COLUMNS.find((c) => c.key === key);
@@ -50,10 +52,9 @@ function curve(f) {
   return `<svg viewBox="0 0 ${CURVE.w} ${CURVE.h}" width="${CURVE.w}" height="${CURVE.h}" aria-hidden="true"><polyline points="${points.join(' ')}"/></svg>`;
 }
 
-function cell(key, isDive) {
+function cell(key) {
   const td = document.createElement('td');
   td.dataset.col = key;
-  if (isDive) td.className = 'is-dive';
   return td;
 }
 
@@ -61,18 +62,18 @@ function row(f) {
   const tr = document.createElement('tr');
   tr.dataset.wmo = f.wmo;
   for (const c of COLUMNS) {
-    const td = cell(c.key, c.dive);
+    const td = cell(c.key);
     if (c.key === 'wmo') {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = c.text(f);
       td.append(b);
-    } else if (!c.dive || f.depthProfile) td.textContent = c.text(f);
+    } else td.textContent = c.text(f);
     if (c.key === 'temp') td.style.setProperty('--dot', tempColor(f.surfaceTempC));
     tr.append(td);
   }
-  const td = cell('curve', true);
-  if (f.depthProfile) td.innerHTML = curve(f);
+  const td = cell('curve');
+  td.innerHTML = curve(f);
   tr.append(td);
   return tr;
 }
@@ -89,25 +90,14 @@ function start() {
   let sort = { key: 'time', down: true };
   let shown = [];
 
-  const view = startMap({
-    onMonth: () => render(),
-    onNewer: (updated, at) => {
-      root.querySelector('.oa-data-checked').textContent = `Checked with Argo at ${new Date(at).toISOString().slice(11, 16)} UTC.`;
-      if (updated.length) { render(); showPicked(); }
-    },
-  });
-  const { floats, machine } = view;
-  const download = wireDownload(view);
+  const { floats, pick, hover, dispose } = startMap(() => render());
+  const download = wireDownload();
 
-  const heading = (c) => `<th scope="col" data-col="${c.key}"${c.dive ? ' class="is-dive"' : ''}><button type="button" data-key="${c.key}">${c.name}<i aria-hidden="true"></i></button></th>`;
-  table.querySelector('thead').innerHTML = `<tr>${COLUMNS.map(heading).join('')}<th scope="col" class="is-dive" data-col="curve">Temperature going down</th></tr>`;
+  const heading = (c) => `<th scope="col" data-col="${c.key}"><button type="button" data-key="${c.key}">${c.name}<i aria-hidden="true"></i></button></th>`;
+  table.querySelector('thead').innerHTML = `<tr>${COLUMNS.map(heading).join('')}<th scope="col" data-col="curve">Temperature going down</th></tr>`;
 
   function render() {
-    const past = !!floats[0]?.past;
-    // A past month has no whole dives to sort by.
-    if (past && column(sort.key).dive) sort = { key: 'time', down: true };
     shown = arrange(floats, sort, find.value);
-    table.classList.toggle('is-past', past);
     for (const th of table.querySelectorAll('th')) {
       if (th.dataset.col === sort.key) th.setAttribute('aria-sort', sort.down ? 'descending' : 'ascending');
       else th.removeAttribute('aria-sort');
@@ -115,7 +105,6 @@ function start() {
     body.replaceChildren(...shown.map(row));
     markPicked();
     all.disabled = !shown.length;
-    all.textContent = shown.length === floats.length ? `Download all ${shown.length}` : `Download these ${shown.length}`;
     root.querySelector('.oa-data-none').hidden = !!shown.length || !floats.length;
   }
 
@@ -142,15 +131,28 @@ function start() {
       return;
     }
     const wmo = wmoAt(e);
-    if (wmo) machine.pick(selectedFloatId.value === wmo ? null : wmo);
+    if (wmo) pick(selectedFloatId.value === wmo ? null : wmo);
   };
-  const onOver = (e) => view.hover(wmoAt(e));
-  const onLeave = () => view.hover(null);
-  const onAll = () => download.open(shown.map((f) => f.wmo));
+  const onOver = (e) => hover(wmoAt(e));
+  const onLeave = () => hover(null);
+  // The table as it is on the screen, in its order.
+  const onAll = () => {
+    const day = new Date().toISOString().slice(0, 10);
+    keep(new Blob([toCsv({
+      notes: [
+        `calypso: the newest complete dive of ${shown.length} Argo floats, ${day}`,
+        'Data: Argo (2000). Argo float data and metadata from Global Data Assembly Centre (Argo GDAC). SEANOE. https://doi.org/10.17882/42182 License: CC BY 4.0',
+        'These data were collected and made freely available by the International Argo Program and the national programs that contribute to it.',
+        `Prepared by calypso: ${window.location.origin}`,
+      ],
+      columns: ['float', 'deployed', 'came_up_utc', 'surface_temperature_degC', 'latitude', 'longitude', 'deepest_dbar', 'readings', 'data_centre', 'argo_file'],
+      rows: shown.map((f) => [f.wmo, f.launched, f.time, f.surfaceTempC, f.lat, f.lon, f.maxDepthDbar, f.depthProfile.length, f.dac, f.file]),
+    })], { type: 'text/csv' }), `calypso-argo-${shown.length}-floats-${day}.csv`);
+  };
   const onBar = (e) => {
     const b = e.target.closest('button');
     if (b?.className === 'oa-panel-close') selectedFloatId.value = null;
-    else if (b) download.open([selectedFloatId.value]);
+    else if (b) download.open(floats.find((f) => f.wmo === selectedFloatId.value));
   };
   table.addEventListener('click', onTable);
   table.addEventListener('pointerover', onOver);
@@ -179,7 +181,7 @@ function start() {
     all.removeEventListener('click', onAll);
     bar.removeEventListener('click', onBar);
     download.dispose();
-    view.dispose();
+    dispose();
     selectedFloatId.value = null;
     body.replaceChildren();
   };

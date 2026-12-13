@@ -6,19 +6,11 @@ export type AskInput = {
   note: string;
   history: AskTurn[];
   session?: string | null;
-  name?: string | null;
+  allDives?: boolean; // use every dive of the float, not only its newest
 };
 
 // A visit's tag, made in the browser: word-word-number, e.g. "blue-otter-42".
 export const SESSION_TAG = /^[a-z]{2,10}-[a-z]{2,10}-\d{2}$/;
-
-// An optional display name: letters, spaces and . ' - only, up to 40 chars.
-// Anything else is dropped rather than rejected, so asking still works.
-export function cleanName(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const name = raw.trim().replace(/\s+/g, " ");
-  return name && name.length <= 40 && /^[\p{L}][\p{L} .'-]*$/u.test(name) ? name : null;
-}
 
 export const MAX_QUESTION = 400;
 export const MAX_NOTE = 1200;
@@ -44,7 +36,7 @@ export function validateAskInput(data: unknown): AskInput | null {
   }
   const session =
     typeof d["session"] === "string" && SESSION_TAG.test(d["session"]) ? d["session"] : null;
-  return { wmo, question, note, history, session, name: cleanName(d["name"]) };
+  return { wmo, question, note, history, session, allDives: d["allDives"] === true };
 }
 
 // Field-note voice rule: never an em dash.

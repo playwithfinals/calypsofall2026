@@ -95,7 +95,7 @@ describe("the daily data job", () => {
   const track = Array.from({ length: 6 }, (_, i) => ({ lat: i, lon: i, time: `2026-10-0${i + 1}T00:00:00Z` }));
   const depths = Array.from({ length: 21 }, (_, i) => i * 100);
   const row = (wmo: number, time: string): Row => ({
-    wmo, dac: "aoml", mode: "R", file: "f", lat: 1, lon: 1, time,
+    wmo, launched: "2020-02-17", dac: "aoml", mode: "R", file: "f", lat: 1, lon: 1, time,
     pressure_dbar: depths, temperature_c: depths.map(() => 5), salinity_psu: depths.map(() => 35), trajectory: track,
   });
   // Argo's servers; `down` are the ones that don't answer.
@@ -126,6 +126,7 @@ describe("the daily data job", () => {
     const { floats } = await run([row(1902111, "2026-12-01T00:00:00Z"), ...quiet]);
     expect(floats.map((f) => f.wmo)).toEqual([1902111, ...quiet.map((f) => f.wmo)]);
     expect(floats[0]!.time).toBe("2026-12-11T08:55:58Z");
+    expect(floats[0]!.launched).toBe("2020-02-17");
     expect(floats[0]!.trajectory.at(-1)!.time).toBe("2026-12-11T08:55:58Z");
     expect(floats[1]).toEqual(quiet[0]);
   });

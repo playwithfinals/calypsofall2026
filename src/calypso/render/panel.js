@@ -14,73 +14,53 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// The float log under the map. Reads only the store and the float list.
-export function createInfoPanel(container, floats) {
+const dateText = (iso) => {
+  const day = new Date(iso.slice(0, 10) + 'T00:00:00Z');
+  return Number.isNaN(day.getTime())
+    ? escapeHtml(iso.slice(0, 10))
+    : day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
+const COUNTRIES = {
+  aoml: 'United States', bodc: 'United Kingdom', coriolis: 'France (Coriolis)', csio: 'China', csiro: 'Australia', incois: 'India',
+  jma: 'Japan', kma: 'Korea', kordi: 'Korea', meds: 'Canada', nmdis: 'China',
+};
+
+// The picked float's name and main numbers, at the top of its pop-up.
+export function createInfoPanel(sheet, floats) {
   const panel = document.createElement('div');
   panel.className = 'oa-panel';
-  panel.hidden = true;
-  container.appendChild(panel);
-  // The × in the header closes the log (deselects the float).
-  panel.addEventListener('click', (e) => {
-    if (e.target.closest('.oa-panel-close')) selectedFloatId.value = null;
-  });
+  sheet.part('numbers').appendChild(panel);
 
-  let typeTimer = null;
-
-  const dispose = effect(() => {
+  const show = () => {
     const float = floats.find((f) => f.wmo === selectedFloatId.value);
-    clearInterval(typeTimer);
-
-    if (!float) {
-      panel.hidden = true;
-      return;
-    }
-    panel.hidden = false;
+    if (!float) return;
     const { daysSince, status } = getFleetStatus(float, new Date());
     // One format for each number everywhere on the page: 6.2°C, 1,176 dbar, Nov 12, 2026.
     const depth = Math.round(float.maxDepthDbar).toLocaleString('en-US');
-    const day = new Date(float.time.slice(0, 10) + 'T00:00:00Z');
-    const dayText = Number.isNaN(day.getTime())
-      ? escapeHtml(float.time.slice(0, 10))
-      : day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-    const daysText = `${daysSince} ${daysSince === 1 ? 'day' : 'days'}`;
-    const isLiveDataset = getDatasetMeta().source.startsWith('live');
-    const statusColor = status === 'reporting on schedule' ? theme.cold
-      : status === 'overdue' ? theme.accent
-      : theme.warm;
-    // The fallback sample is old (some floats from 2013), so skip the
-    // "gone quiet" status for it.
-    const statusLine = float.past ? '<div class="oa-panel-row">From the Argo archive</div>' : isLiveDataset
-      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysSince < 1 ? 'Today' : `${daysText} ago`}</button> · ${status}</div>`
-      : `<div class="oa-panel-row" style="opacity: 0.6">Historical reference profile</div>`;
+    const color = { 'reporting on schedule': theme.cold, overdue: theme.accent }[status] ?? theme.warm;
+    const how = (key, text) => `<button type="button" class="oa-how" data-how="${key}" aria-haspopup="dialog" aria-expanded="false">${text}</button>`;
+    const tile = (name, value, note = '') => `<div><dt>${name}</dt><dd>${value}</dd><small>${note}</small></div>`;
+    // "Reporting on schedule" means nothing for the old fallback sample.
+    const live = getDatasetMeta().source.startsWith('live');
+    const top = float.depthProfile[0];
+    const years = float.launched ? (Date.now() - Date.parse(float.launched)) / 31_557_600_000 : 0;
+
+    sheet.title.textContent = `Float ${float.wmo}`;
+    sheet.sub.innerHTML = [
+      COUNTRIES[float.dac] && `Data centre: ${COUNTRIES[float.dac]}`,
+      live ? `<span style="color:${color}">${status[0].toUpperCase()}${status.slice(1)}</span>` : 'Historical reference profile',
+    ].filter(Boolean).join(' · ');
     panel.innerHTML = `
-      <div class="oa-panel-title">Float ${float.wmo}<button type="button" class="oa-panel-close" aria-label="Close the float log" title="Close">×</button></div>
-      <div class="oa-panel-row">Surface temperature: <button type="button" class="oa-how" data-how="temp" aria-haspopup="dialog" aria-expanded="false">${Number(float.surfaceTempC).toFixed(1)}\u00b0C</button></div>
-      <div class="oa-panel-row">Deepest reading: <button type="button" class="oa-how" data-how="depth" aria-haspopup="dialog" aria-expanded="false">${depth} dbar</button> <span class="oa-panel-aside">(about ${depth} m)</span></div>
-      <div class="oa-panel-row">Measured on: <button type="button" class="oa-how" data-how="time" aria-haspopup="dialog" aria-expanded="false">${dayText}</button></div>
-      ${statusLine}
-      <div class="oa-field-note" id="oa-field-note">\u2026</div>
-      <div class="oa-note-source">Written by simple rules from this float\u2019s own numbers</div>
-    `;
-
-    const noteEl = panel.querySelector('#oa-field-note');
-    if (noteEl) typeTimer = typewrite(noteEl, generateFieldNote(float));
-  });
-  return () => {
-    dispose();
-    clearInterval(typeTimer);
+      <dl class="oa-tiles">
+        ${tile('Surface temperature', how('temp', `${Number(float.surfaceTempC).toFixed(1)}\u00b0C`), `at ${Number(top.pressureDbar).toFixed(1)} dbar`)}
+        ${tile('Surface salinity', Number(top.salinityPsu).toFixed(2), 'practical salinity')}
+        ${tile('Deepest reading', how('depth', `${depth} dbar`), `about ${depth} m`)}
+        ${tile('Newest dive', how('time', dateText(float.time)), live ? how('age', daysSince < 1 ? 'today' : `${daysSince} ${daysSince === 1 ? 'day' : 'days'} ago`) : '')}
+        ${float.launched ? tile('Deployed', dateText(float.launched), years < 1 ? 'less than a year ago' : `${years.toFixed(1)} years ago`) : ''}
+      </dl>
+      <div class="oa-field-note">${escapeHtml(generateFieldNote(float))}</div>
+      <div class="oa-note-source">Written by simple rules from this float\u2019s own numbers</div>`;
   };
+  return { refresh: show, dispose: effect(show) };
 }
-
-// Types the note out a few characters at a time. Restarted on every
-// selection so fast clicking never leaves timers running.
-function typewrite(el, text) {
-  let i = 0;
-  const id = setInterval(() => {
-    i += 2;
-    el.textContent = text.slice(0, i);
-    if (i >= text.length) clearInterval(id);
-  }, 12);
-  return id;
-}
-

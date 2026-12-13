@@ -1,4 +1,4 @@
-// The map with its buttons and the date button (markup: MapParts.tsx), shared
+// The map with its buttons (markup: MapParts.tsx), shared
 // by the home page (boot.js) and the data page (dataPage.js), and the floats
 // on it, kept up to date with Argo.
 import { createMap } from '../render/map.js';
@@ -6,9 +6,8 @@ import { loadArgoFloats, getDatasetMeta, toFloat, useDataFile } from '../data/in
 import { fetchDataFile } from '../data/remote.js';
 import { getNewerFloats } from '../ask/newFloats.functions';
 import { wireFullscreen } from './fullscreen.js';
-import { wireTimeMachine } from './timeMachine.js';
+import { selectedFloatId } from '../state/store.js';
 import { wireUpdated } from './updated.js';
-import { forgetLife } from './lifeCharts.js';
 
 const CHECK_EVERY = 30 * 60_000; // while the page is open
 const JUST_CHECKED = 5 * 60_000; // no need to ask again so soon
@@ -27,10 +26,8 @@ export function withData(start) {
   };
 }
 
-// `onMonth(inPast)` runs when the date changes, `onNewer(updated, at)` after
-// Argo was asked for newer dives, and `isBusy(wmo)` says which float to leave
-// alone then.
-export function startMap({ onMonth, onNewer, isBusy = () => false }) {
+// `onNewer(updated)` runs after Argo was asked for newer dives.
+export function startMap(onNewer) {
   const disposers = [];
   const container = document.getElementById('map');
   const { generatedAt } = getDatasetMeta();
@@ -44,13 +41,7 @@ export function startMap({ onMonth, onNewer, isBusy = () => false }) {
 
   wireFullscreen();
 
-  // The time machine changes what's in `floats`.
-  const today = [...floats];
-  const machine = wireTimeMachine(document.getElementById('oa-time'), floats, (inPast) => {
-    drawnMap?.redraw();
-    onMonth(inPast);
-  });
-  disposers.push(machine.dispose);
+  const pick = (wmo) => { selectedFloatId.value = wmo; };
   let stopClock = wireUpdated(document.getElementById('oa-updated'), generatedAt);
   disposers.push(() => stopClock());
 
@@ -86,7 +77,7 @@ export function startMap({ onMonth, onNewer, isBusy = () => false }) {
     loading.textContent = 'Casting nets…';
     container.appendChild(loading);
 
-    createMap(container, floats, machine.pick).then((map) => {
+    createMap(container, floats, pick).then((map) => {
       if (destroyed) { map.dispose(); return; }
       currentDispose = map.dispose;
       drawnMap = map;
@@ -95,29 +86,29 @@ export function startMap({ onMonth, onNewer, isBusy = () => false }) {
     });
   }
 
-  // Asks Argo which of today's floats have surfaced since their dive here, and
+  // Asks Argo which of the floats have surfaced since their dive here, and
   // brings those up to date. Returns when Argo's list was read (ms), or null
   // if Argo doesn't answer; then the dives here stay.
   let last = { asked: 0, at: null };
   const oldNote = document.getElementById('oa-old-note');
   async function newest(round = 1) {
     if (Date.now() - last.asked < JUST_CHECKED) return last.at;
-    const found = await getNewerFloats({ data: today.map((f) => [f.wmo, f.time]) }).catch(() => null);
+    const found = await getNewerFloats({ data: floats.map((f) => [f.wmo, f.time]) }).catch(() => null);
     if (destroyed) return null;
     const days = Math.floor((Date.now() - Date.parse(generatedAt)) / 86_400_000);
     oldNote.textContent = !found && !last.at && days > 3 ? `Argo isn’t answering right now, so these are the dives from ${days} days ago.` : '';
     if (!found) return null;
     const updated = [];
     for (const row of found.rows) {
-      const f = today.find((x) => x.wmo === row.wmo);
-      if (isBusy(row.wmo)) continue;
+      const f = floats.find((x) => x.wmo === row.wmo);
       const next = toFloat(row);
       if (next.time <= f.time) continue; // another check was quicker
-      updated.push(Object.assign(f, next, { trajectory: [...f.trajectory, ...next.trajectory].slice(-15), live: true }));
-      forgetLife(row.wmo);
+      updated.push(Object.assign(f, next, { launched: f.launched, trajectory: [...f.trajectory, ...next.trajectory].slice(-15), live: true }));
     }
-    if (updated.length && !floats[0].past) drawnMap?.refresh(updated);
-    onNewer(updated, found.at);
+    if (updated.length) {
+      drawnMap?.refresh(updated);
+      onNewer(updated);
+    }
     // One answer brings up to 40 floats. If the daily job has been down for
     // a while there are more.
     if (updated.length >= 30 && round < 3) return newest(round + 1);
@@ -142,9 +133,7 @@ export function startMap({ onMonth, onNewer, isBusy = () => false }) {
 
   return {
     floats,
-    today,
-    machine,
-    newest,
+    pick,
     hover: (wmo) => drawnMap?.hover(wmo),
     dispose: () => {
       destroyed = true;

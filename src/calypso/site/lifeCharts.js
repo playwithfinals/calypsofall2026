@@ -1,75 +1,94 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
-import { getWholeLife } from '../ask/wholeLife.functions';
+import { getFloatGraphs } from '../ask/wholeLife.functions';
+import { fillYears, keep, saveFloat } from './save.js';
 
-// "Its whole life": the graphs of every dive the picked float has made
-// (charts.js), under its details. The server reads them from the float's
-// Argo file when someone picks it.
-
-const kept = new Map(); // wmo → promise; the PDF uses the same readings
-
-export function getLife(f) {
-  if (!kept.has(f.wmo)) {
-    const asked = getWholeLife({ data: { wmo: f.wmo, dac: f.dac } }).catch(() => null);
-    kept.set(f.wmo, asked);
-    asked.then((life) => { if (!life) kept.delete(f.wmo); }); // try again next time
-    if (kept.size > 8) kept.delete(kept.keys().next().value);
-  }
-  return kept.get(f.wmo);
-}
-
-// After a float has surfaced again, its graphs are read again.
-export const forgetLife = (wmo) => kept.delete(wmo);
+// The graphs of every dive the picked float has made, or of one year of them,
+// and a small table above them. The server reads the dives from Argo and draws
+// the graphs (ask/floatFiles.server.ts). Here each is an ordinary picture: it
+// can be opened large, or saved as PNG or SVG.
 
 const month = (t) => new Date(t).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-export const lifeSpan = ({ dives }) => `${dives.length} ${dives.length === 1 ? 'dive' : 'dives'}, ${month(dives[0].time)} to ${month(dives.at(-1).time)}`;
+const num = (v, digits = 2) => (v === null ? '–' : v.toFixed(digits).replace('-', '−'));
 
-export function wireLifeCharts(inspector, floats) {
-  if (!inspector) return () => {};
+function depthRows(rows) {
+  const cells = (v) => `<td><b>${num(v.newest)}</b></td><td>${num(v.middle)}</td><td>${v.low === null ? '–' : `${num(v.low)} to ${num(v.high)}`}</td>`;
+  return `<div class="oa-depths"><table>
+    <thead><tr><th rowspan="2" scope="col">Pressure</th><th colspan="3" scope="colgroup">Temperature (°C)</th><th colspan="3" scope="colgroup">Salinity</th></tr>
+    <tr>${'<th scope="col">Newest</th><th scope="col">Middle</th><th scope="col">Range</th>'.repeat(2)}</tr></thead>
+    <tbody>${rows.filter((r) => r.t.dives).map((r) => `<tr><th scope="row">${r.p.toLocaleString('en-US')} dbar</th>${cells(r.t)}${cells(r.s)}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+// The same picture as dots, sharp enough for print.
+function toPng(img) {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [img.naturalWidth * 2, img.naturalHeight * 2];
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((done) => c.toBlob(done, 'image/png'));
+}
+
+export function wireLifeCharts(sheet, floats) {
+  sheet.tools.innerHTML = `
+    <span aria-live="polite"></span>
+    <select aria-label="Which dives"></select>
+    <button type="button" class="oa-pill" data-type="pdf">Report (PDF)</button>
+    <button type="button" class="oa-pill" data-type="csv">Data (CSV)</button>`;
   const box = document.createElement('section');
-  box.className = 'oa-drift oa-life';
-  box.hidden = true;
+  box.className = 'oa-life';
   box.innerHTML = `
-    <div class="oa-drift-head"><span class="oa-drift-title">Its whole life</span><span class="oa-drift-hint"></span></div>
+    <div class="oa-drift-head"><h3 class="oa-drift-title">Its dives</h3><span class="oa-drift-hint" aria-live="polite"></span></div>
+    <div class="oa-life-table"></div>
     <div class="oa-life-charts"></div>
     <p class="oa-src-line"></p>`;
-  inspector.appendChild(box);
+  sheet.part('graphs').appendChild(box);
   const hint = box.querySelector('.oa-drift-hint');
+  const years = sheet.tools.querySelector('select');
+  const said = sheet.tools.querySelector('span');
+  const depths = box.querySelector('.oa-life-table');
   const grid = box.querySelector('.oa-life-charts');
   const foot = box.querySelector('.oa-src-line');
 
-  let wanted = null;
-  async function show(f) {
-    hint.textContent = 'Reading every dive from the Argo archive… (a few seconds, up to half a minute for the biggest files)';
-    grid.replaceChildren();
-    foot.replaceChildren();
-    // Going from float to float with the arrow keys reads only the last one.
-    await new Promise((done) => setTimeout(done, 400));
-    if (wanted !== f.wmo) return; // moved on to another float
-    const life = await getLife(f);
-    if (wanted !== f.wmo) return;
+  let float = null;
+  let turn = 0; // only the last thing asked for is shown
+  let urls = [];
+  const clear = () => {
+    for (const u of urls) URL.revokeObjectURL(u);
+    urls = [];
+    for (const el of [depths, grid, foot]) el.replaceChildren();
+    said.textContent = '';
+  };
+
+  async function show() {
+    const f = float;
+    const mine = ++turn;
+    const year = Number(years.value) || null;
+    clear();
+    hint.textContent = 'Reading them from Argo… (a few seconds, up to half a minute for the biggest files)';
+    const life = await getFloatGraphs({ data: { wmo: f.wmo, dac: f.dac, year } }).catch(() => null);
+    if (mine !== turn) return;
     if (!life) {
-      hint.textContent = 'Couldn’t read this float’s dives from the Argo archive. ';
+      hint.textContent = 'Couldn’t read this float’s dives from Argo. ';
       const again = document.createElement('button');
       again.type = 'button';
       again.className = 'oa-pill';
       again.textContent = 'Try again';
-      again.addEventListener('click', () => show(f));
+      again.addEventListener('click', show);
       hint.append(again);
       return;
     }
-    const { lifeCharts, toSvg } = await import('./charts.js');
-    if (wanted !== f.wmo) return;
-    hint.textContent = lifeSpan(life);
-    for (const d of lifeCharts(life)) {
+    if (!life.dives) { hint.textContent = `No good dives in ${year}.`; return; }
+    sheet.allDives = true; // the assistant may use them too
+    hint.textContent = `${life.dives} good ${life.dives === 1 ? 'dive' : 'dives'}, ${month(life.from)} to ${month(life.to)}`;
+    depths.innerHTML = `${depthRows(life.table)}<p class="oa-life-about">Newest is dive ${life.newest.cycle}${life.mixed === null ? '' : `; its mixed layer, the water that wind and cold keep stirred, ends at ${life.mixed} dbar`}. Middle is the median: half the dives measured less, half more. The float drifts, so differences come from place and season as well as time.</p>`;
+    for (const g of life.graphs) {
+      const url = URL.createObjectURL(new Blob([g.svg], { type: 'image/svg+xml' }));
+      urls.push(url);
       const fig = document.createElement('figure');
-      const h = document.createElement('h3');
-      h.textContent = d.title;
-      const cap = document.createElement('figcaption');
-      cap.textContent = d.caption;
-      fig.innerHTML = toSvg(d); // our own shapes and numbers
-      fig.prepend(h);
-      fig.append(cap);
+      fig.dataset.name = `calypso-argo-${f.wmo}${year ? `-${year}` : ''}-${g.title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+      fig.innerHTML = '<button type="button" class="oa-life-pic" title="Larger or smaller"><img decoding="async"></button><figcaption><span></span><button type="button" data-save="png">Save PNG</button><button type="button" data-save="svg">Save SVG</button></figcaption>';
+      Object.assign(fig.querySelector('img'), { src: url, alt: `${g.title}, float ${f.wmo}` });
+      fig.querySelector('span').textContent = g.caption;
       grid.append(fig);
     }
     const a = document.createElement('a');
@@ -77,17 +96,37 @@ export function wireLifeCharts(inspector, floats) {
     a.target = '_blank';
     a.rel = 'noopener';
     a.textContent = 'one Argo file ↗';
-    const down = life.dives.filter((d) => d.down).length;
-    foot.append(`Worked out from ${life.readings.toLocaleString('en-US')} readings in `, a, ', only those flagged good or probably good. Density is computed with TEOS-10, the international standard. Where readings are more than 150 dbar apart, the graph is left blank.', down ? ` ${down} of the dives ${down === 1 ? 'was' : 'were'} measured on the way down, because ${down === 1 ? 'it has' : 'they have'} no good readings from the way up.` : '');
+    foot.append(`Worked out from ${life.readings.toLocaleString('en-US')} readings in `, a, ', only those flagged good or probably good. Density is computed with TEOS-10, the international standard. Nothing is filled in where readings are more than 150 dbar apart.', life.down ? ` ${life.down} of the dives ${life.down === 1 ? 'was' : 'were'} measured on the way down, because ${life.down === 1 ? 'it has' : 'they have'} no good readings from the way up.` : '');
   }
 
+  const onSave = async (e) => {
+    const b = e.target.closest('[data-type]');
+    if (!b) return;
+    const f = float;
+    const buttons = sheet.tools.querySelectorAll('[data-type]');
+    buttons.forEach((x) => { x.disabled = true; });
+    await saveFloat(f, b.dataset.type, years.value, (t) => { if (f === float) said.textContent = t; });
+    buttons.forEach((x) => { x.disabled = false; });
+  };
+  const onGraph = async (e) => {
+    const fig = e.target.closest('figure');
+    const img = fig?.querySelector('img');
+    const type = e.target.dataset.save;
+    if (type) keep(type === 'svg' ? await (await fetch(img.src)).blob() : await toPng(img), `${fig.dataset.name}.${type}`);
+    else if (e.target.closest('.oa-life-pic')) fig.classList.toggle('is-large');
+  };
+  years.addEventListener('change', show);
+  sheet.tools.addEventListener('click', onSave);
+  grid.addEventListener('click', onGraph);
+
   const stop = effect(() => {
-    const f = floats.find((x) => x.wmo === selectedFloatId.value);
-    box.hidden = !f;
-    if (f?.wmo === wanted) return;
-    wanted = f?.wmo ?? null;
-    grid.replaceChildren();
-    if (f) show(f);
+    float = floats.find((x) => x.wmo === selectedFloatId.value) ?? null;
+    turn++;
+    sheet.allDives = false;
+    clear();
+    if (!float) return;
+    fillYears(years, float);
+    show();
   });
-  return () => { wanted = null; stop(); box.remove(); };
+  return () => { turn++; stop(); clear(); };
 }

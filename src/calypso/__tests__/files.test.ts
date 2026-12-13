@@ -1,73 +1,91 @@
-import { strFromU8, unzipSync, unzlibSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { strFromU8, unzlibSync } from "fflate";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-// @ts-expect-error plain JS module
-import { toCsv, toPdf, toTxt, toXlsx } from "../site/files.js";
-// @ts-expect-error plain JS module
-import { readingsTable } from "../site/download.js";
 import { isComplete } from "../ask/fleet.server";
+import { describeLife } from "../ask/askFloat.server";
+import { readWholeLife } from "../ask/wholeLife.server";
+import { floatFile, floatGraphs } from "../ask/floatFiles.server";
+import { toCsv } from "../site/csv.js";
 
-const table = {
-  title: "T & (co)",
-  notes: ["From Argo, 4 °C"],
-  columns: ["a", "b"],
-  rows: [
-    [1.5, 'x,"y"'],
-    [-0.001, null],
-  ],
-};
+const bytes = readFileSync(join(__dirname, "fixtures", "R1902111_089.nc"));
+const nc = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+// A dive's own file has the same layout as the file of all dives.
+const argo = () =>
+  vi.stubGlobal("fetch", async (url: string) =>
+    /_prof\.nc$/.test(url) ? new Response(nc) : new Response("", { status: 404 }),
+  );
+afterEach(() => vi.unstubAllGlobals());
+
+// The text on a PDF's pages, after checking that its index points at its objects.
+function pdfText(file: Uint8Array) {
+  const pdf = strFromU8(file, true);
+  const start = Number(/startxref\n(\d+)/.exec(pdf)![1]);
+  expect(pdf.slice(start, start + 4)).toBe("xref");
+  const offsets = [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].map((m) => Number(m[1]));
+  offsets.forEach((o, i) => expect(pdf.slice(o).startsWith(`${i + 1} 0 obj`)).toBe(true));
+  return [...pdf.matchAll(/\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g)]
+    .map((m) => {
+      const from = m.index + m[0].length;
+      return strFromU8(unzlibSync(file.slice(from, from + Number(m[1]))), true);
+    })
+    .join("");
+}
 
 describe("downloads", () => {
-  it("writes CSV with quotes where needed and gaps left empty", () => {
-    expect(strFromU8(toCsv(table))).toBe('a,b\r\n1.5,"x,""y"""\r\n-0.001,\r\n');
-  });
-
-  it("writes Excel with numbers as numbers", () => {
-    const files = unzipSync(toXlsx(table));
-    const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
-    expect(sheet).toContain("<c><v>-0.001</v></c>");
-    expect(strFromU8(files["xl/worksheets/sheet2.xml"]!)).toContain("T &amp; (co)");
-  });
-
-  it("writes a PDF whose index points at its objects", () => {
-    const bytes = toPdf({ ...table, rows: Array.from({ length: 900 }, (_, i) => [i, "z"]) });
-    const pdf = strFromU8(bytes, true);
-    const start = Number(/startxref\n(\d+)/.exec(pdf)![1]);
-    expect(pdf.slice(start, start + 4)).toBe("xref");
-    const offsets = [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].map((m) => Number(m[1]));
-    offsets.forEach((o, i) => expect(pdf.slice(o).startsWith(`${i + 1} 0 obj`)).toBe(true));
-    const pages = [...pdf.matchAll(/\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g)].map(
-      (m) => {
-        const from = m.index + m[0].length;
-        return strFromU8(unzlibSync(bytes.slice(from, from + Number(m[1]))), true);
-      },
+  it("writes CSV with its notes on top, quotes where needed and gaps left empty", () => {
+    const rows = [[1.5, 'x,"y"'], [-0.001, null]]; // prettier-ignore
+    expect(strFromU8(toCsv({ notes: ["4 C"], columns: ["a", "b"], rows }))).toBe(
+      '# 4 C\r\na,b\r\n1.5,"x,""y"""\r\n-0.001,\r\n',
     );
-    expect(pages.join("")).toContain("(899)");
   });
 
-  it("writes text with the source on top and columns in line", () => {
-    expect(strFromU8(toTxt(table)).split("\r\n")).toEqual([
-      "# T & (co)",
-      "# From Argo, 4 °C",
-      "",
-      "     a  b",
-      '   1.5  x,"y"',
-      "-0.001  -",
-      "",
-    ]);
+  it("gives the newest dive's readings, with where they came from", async () => {
+    argo();
+    const csv = strFromU8((await floatFile("csv", 1902111, "bodc", null))!);
+    const lines = csv.trim().split("\r\n");
+    expect(lines[0]).toContain("Argo float 1902111, dive 89, came up 2026-12-11T08:55:58Z");
+    expect(csv).toContain("https://doi.org/10.17882/42182");
+    const table = lines.filter((l) => !l.startsWith("#"));
+    expect(table[0]).toBe("pressure_dbar,temperature_degC,salinity,sigma0_kg_m3");
+    expect(table.length).toBeGreaterThan(500);
+    expect(table[1]!.split(",")[1]).toBe("4.325");
   });
 
-  it("gives every reading its float, time and original file", () => {
-    const f = {
-      wmo: 7,
-      time: "2026-12-11T00:00:00Z",
-      lat: 1,
-      lon: 2,
-      mode: "R",
-      file: "aoml/7/profiles/R7_001.nc",
-      depthProfile: [{ pressureDbar: 4, temperatureC: 20, salinityPsu: 35 }],
+  it("makes a report that names its source, license and calypso", async () => {
+    argo();
+    const text = pdfText((await floatFile("pdf", 1902111, "bodc", 2026))!);
+    for (const part of ["Argo float 1902111, 2026", "Source and license", "CC BY 4.0", "calypso"])
+      expect(text).toContain(part);
+    expect(text).not.toMatch(/NaN|undefined/);
+  });
+
+  it("gives the assistant every dive in numbers, with the same values as the page", async () => {
+    argo();
+    const one = await readWholeLife(1902111, "bodc");
+    const two = {
+      ...one,
+      dives: [{ ...one.dives[0]!, time: "2025-12-01T00:00:00Z" }, ...one.dives],
     };
-    expect(readingsTable([f]).rows).toEqual([[7, f.time, 1, 2, "R", 4, 20, 35, f.file]]);
+    const said = describeLife(two);
+    expect(said).toContain("2 with good data from 2025-12-01 to 2026-12-11");
+    expect(said).toContain(`1000 dbar: ${one.dives[0]!.at[3]!.t!.toFixed(2)} C`);
+    expect(said).not.toMatch(/NaN|undefined|null/);
+  });
+
+  it("says so when a year has no dives", async () => {
+    argo();
+    expect(await floatFile("csv", 1902111, "bodc", 2019)).toBeNull();
+    expect(await floatGraphs(1902111, "bodc", 2019)).toEqual({ dives: 0 });
+  });
+
+  it("draws the page's graphs as finished SVG", async () => {
+    argo();
+    const life = await floatGraphs(1902111, "bodc", null);
+    expect("graphs" in life && life.graphs.length).toBe(7);
+    if ("graphs" in life)
+      for (const g of life.graphs) expect(g.svg).toMatch(/^<svg[\s\S]*<\/svg>$/);
   });
 });
 

@@ -5,7 +5,7 @@
 // invent edges (cmocean: Thyng et al. 2016, Oceanography 29(3)).
 //
 // A drawing is { title, caption, w, h, items } in plain shapes, so toSvg()
-// here and toPdf() in files.js put the same picture on the page and on paper.
+// here and toPdf() in pdf.js put the same picture on the page and on paper.
 // Items: { lines: [[x, y, x, y, …]], fill?, stroke?, width?, box? } and
 // { text, x, y, size, anchor?, turn? }. `box` cuts the lines off at the axes.
 
@@ -316,27 +316,12 @@ export function lifeCharts(life) {
   return [...(life.s ? [temperatureSalinity(life)] : []), ...has.map((k) => section(life, k)), ...has.map((k) => overlaid(life, k))];
 }
 
-// The 100 floats on a world map, for the PDF. `land` is the map's own GeoJSON;
-// `tint(°C)` its dot colour.
-export function worldMap(floats, land, tint, caption) {
-  const [w, h] = [720, 360];
-  const at = ([lon, lat]) => [round((lon + 180) * 2), round((90 - lat) * 2)];
-  const rings = land.features.flatMap(({ geometry: g }) => (g.type === 'Polygon' ? g.coordinates : g.coordinates.flat()));
-  const dot = ([x, y]) => Array.from({ length: 16 }, (_, k) => [x + 3.6 * Math.cos((k * Math.PI) / 8), y + 3.6 * Math.sin((k * Math.PI) / 8)]).flat();
-  return {
-    title: 'Where they came up', caption, w, h, wide: true,
-    items: [
-      { lines: [rect(0, 0, w, h)], fill: '#b9d5db' },
-      { lines: rings.map((r) => r.flatMap(at)), fill: '#fdfaf0', stroke: INK, width: 0.5 },
-      ...floats.map((f) => ({ lines: [dot(at([f.lon, f.lat]))], fill: tint(f.surfaceTempC), stroke: INK, width: 0.6, close: true })),
-    ],
-  };
-}
-
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 let clips = 0;
 
-export function toSvg({ title, caption, w, h, items }) {
+// With `whole`, a picture that stands on its own: white ground, a title on top
+// and the credit below.
+export function toSvg({ title, caption, w, h, items }, whole) {
   const id = `oa-cut-${++clips}`;
   const box = items.find((i) => i.box)?.box;
   const path = (i) => i.lines.map((l) => {
@@ -347,5 +332,8 @@ export function toSvg({ title, caption, w, h, items }) {
   const body = items.map((i) => (i.lines
     ? `<path d="${path(i)}" fill="${i.fill ?? 'none'}"${i.stroke ? ` stroke="${i.stroke}" stroke-width="${i.width}" stroke-linejoin="round"` : ''}${i.crisp ? ' shape-rendering="crispEdges"' : ''}${i.box ? ` clip-path="url(#${id})"` : ''}/>`
     : `<text ${i.turn ? `transform="translate(${round(i.x)} ${round(i.y)}) rotate(-90)"` : `x="${round(i.x)}" y="${round(i.y)}"`} font-size="${i.size}"${i.anchor ? ` text-anchor="${i.anchor}"` : ''}>${esc(i.text)}</text>`)).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${title}. ${caption}`)}" fill="${INK}">${box ? `<clipPath id="${id}"><path d="M${box[0]} ${box[1]}H${box[2]}V${box[3]}H${box[0]}Z"/></clipPath>` : ''}${body}</svg>`;
+  const [over, under] = whole ? [30, 20] : [0, 0];
+  const [height, width] = [h + over + under, w + (whole ? 12 : 0)];
+  const size = whole ? ` width="${width * 2}" height="${height * 2}" font-family="Commissioner, 'Segoe UI', Helvetica, Arial, sans-serif"` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-over} ${width} ${height}"${size} role="img" aria-label="${esc(`${title}. ${caption}`)}" fill="${INK}">${whole ? `<rect y="${-over}" width="${width}" height="${height}" fill="#fff"/><text x="13" y="-11" font-size="14" font-weight="600">${esc(whole.title)}</text><text x="13" y="${h + 11}" font-size="9" opacity="0.7">${esc(whole.credit)}</text>` : ''}${box ? `<clipPath id="${id}"><path d="M${box[0]} ${box[1]}H${box[2]}V${box[3]}H${box[0]}Z"/></clipPath>` : ''}${body}</svg>`;
 }

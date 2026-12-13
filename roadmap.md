@@ -57,5 +57,8 @@
 - [x] Data page: the same map, a table to sort and filter, and a pop-up that asks which file; newest dives fetched before every download
 - [x] Audit: no made-up curves, estimated positions or out-of-water readings
 - [x] Date button, top right: where today's 100 floats were in any earlier month
+- [x] Simpler: archive, date button and profile removed; deployment date shown; two downloads (PDF report, CSV); any single year can be redrawn; graphs sent as finished SVG; tap to play Fig. 1 and the drift replay; seashells on the waves
 - [x] 100 floats, every one with a complete profile, and a drift track; the small dots are gone
 - [x] Ten-day loop: click a step to go to it
+- [x] Each float opens in a pop-up laid out like a report: numbers, depth table, graphs as PNG/SVG, drift, and the assistant beside them
+- [x] The assistant works from every dive: middle values by depth, year and month

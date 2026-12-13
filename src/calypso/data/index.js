@@ -31,6 +31,7 @@ export function loadArgoFloats() {
 export function toFloat(f) {
   return {
     wmo: f.wmo,
+    launched: f.launched || null, // the day it was put in the water
     lat: f.lat,
     lon: f.lon,
     time: utcTime(f.time),

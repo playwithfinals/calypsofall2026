@@ -84,7 +84,7 @@ function serverList(meta) {
   return box;
 }
 
-export function wireSources(floats, inspector) {
+export function wireSources(floats, host) {
   const disposers = [];
   const meta = getDatasetMeta();
   const used = SERVERS.find((s) => s.source === meta.source);
@@ -111,18 +111,14 @@ export function wireSources(floats, inspector) {
   }
 
   // 2. The line under the selected float.
-  const panel = inspector?.querySelector('.oa-panel');
-  if (panel) {
+  if (host) {
     const row = document.createElement('div');
     row.className = 'oa-src-row';
-    row.hidden = true;
-    panel.after(row);
-    disposers.push(() => row.remove());
+    host.append(row);
 
     disposers.push(effect(() => {
       const f = floats.find((x) => x.wmo === selectedFloatId.value);
       row.replaceChildren();
-      row.hidden = !f;
       if (!f) return;
 
       const ride = document.createElement('button');

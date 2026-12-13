@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import reference from "./fixtures/teos10.json";
 import { densityAt } from "../ask/teos10.server";
-import { mixedLayer, thin } from "../ask/wholeLife.server";
+import { mixedLayer, median, thin, waterAt } from "../ask/wholeLife.server";
+import { spoken } from "../site/listen.js";
 import { validateFloat } from "../ask/wholeLife.functions";
-// @ts-expect-error plain JS module
 import { atDepths, contour, lifeCharts, simplify, ticks, toSvg } from "../site/charts.js";
 // @ts-expect-error plain JS module
 import { flowAt, streamlines } from "../render/currents.js";
@@ -50,6 +50,32 @@ describe("thinning", () => {
   });
 });
 
+describe("statistics", () => {
+  const at = (p: number, t: number) => ({ p, t, s: null, d: null });
+  it("takes the water at a depth from the readings on both sides, never across a gap", () => {
+    const dive = [at(8, 20), at(12, 18), at(100, 10), at(400, 5)];
+    expect(waterAt(dive, 10, "t")).toBe(19);
+    expect(waterAt(dive, 100, "t")).toBe(10);
+    expect(waterAt(dive, 200, "t")).toBeNull();
+    expect(waterAt(dive, 500, "t")).toBeNull();
+    expect(waterAt(dive, 10, "s")).toBeNull();
+  });
+  it("finds the middle value", () => {
+    expect(median([9, 1, 5])).toBe(5);
+    expect(median([4, 1, 3, 2])).toBe(2.5);
+    expect(median([])).toBeNull();
+  });
+});
+
+describe("reading aloud", () => {
+  it("says words for signs, one sentence at a time", () => {
+    expect(spoken("It is −1.5°C at 1,976 dbar. Salinity is 35.02 PSU.")).toEqual([
+      "It is minus 1.5 degrees at 1976 decibars.",
+      "Salinity is 35.02.",
+    ]);
+  });
+});
+
 describe("graphs", () => {
   it("fills in between readings, but not across a wide gap or past the ends", () => {
     const dive = { p: [0, 1000, 3000], t: [10000, 8000, 4000] };
@@ -83,8 +109,8 @@ describe("graphs", () => {
     };
     const all = lifeCharts(life);
     expect(all).toHaveLength(7);
-    expect(all[0].caption).toContain("1 of 9 readings is off this scale (lowest 30)");
-    expect(all.map(toSvg).join("")).not.toMatch(/NaN|undefined|Infinity/);
+    expect(all[0]!.caption).toContain("1 of 9 readings is off this scale (lowest 30)");
+    expect(all.map((d) => toSvg(d)).join("")).not.toMatch(/NaN|undefined|Infinity/);
   });
 });
 
@@ -110,9 +136,15 @@ describe("currents", () => {
 });
 
 describe("asking for a float", () => {
-  it("takes only a float number and a data centre", () => {
-    expect(validateFloat({ wmo: 5907108, dac: "coriolis", x: 1 })).toEqual({ wmo: 5907108, dac: "coriolis" }); // prettier-ignore
-    for (const bad of [null, { wmo: 1.5, dac: "aoml" }, { wmo: 1, dac: "../x" }])
+  it("takes only a float number, a data centre and a year", () => {
+    expect(validateFloat({ wmo: 5907108, dac: "coriolis", x: 1 })).toEqual({ wmo: 5907108, dac: "coriolis", year: null }); // prettier-ignore
+    for (const bad of [
+      null,
+      { wmo: 1.5, dac: "aoml" },
+      { wmo: 1, dac: "../x" },
+      { wmo: 1, dac: "aoml", year: 20 },
+    ])
+      // prettier-ignore
       expect(() => validateFloat(bad)).toThrow();
   });
 });

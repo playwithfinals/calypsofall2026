@@ -2,6 +2,18 @@
 // browser's built-in voices (free, nothing to download).
 const TARGETS = '.oa-field-note, .oa-ask-assistant:not(.oa-ask-pending)';
 
+// Words instead of signs, then one sentence at a time.
+export function spoken(text) {
+  const words = text
+    .replace(/(^|[\s(])[−-](?=\d)/g, '$1minus ')
+    .replace(/(\d)\s*°\s*C\b/g, '$1 degrees')
+    .replace(/(\d)\s*dbar\b/g, '$1 decibars')
+    .replace(/(\d)\s*(?:PSU|psu)\b/g, '$1')
+    .replace(/kg\/m(?:³|3)/g, 'kilograms per cubic metre')
+    .replace(/(\d),(?=\d{3})/g, '$1');
+  return words.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+}
+
 export function wireListen() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return () => {};
   const synth = window.speechSynthesis;
@@ -25,6 +37,9 @@ export function wireListen() {
     current = null;
   }
 
+  // Closing a float's pop-up stops the reading.
+  document.addEventListener('close', stop, true);
+
   function attach(el) {
     if (el.dataset.listen) return;
     const text = el.textContent.trim();
@@ -37,12 +52,20 @@ export function wireListen() {
     b.addEventListener('click', () => {
       if (current === b) { stop(); return; }
       stop();
-      const u = new SpeechSynthesisUtterance(el.firstChild?.textContent || text);
-      const voice = pickVoice(); if (voice) u.voice = voice;
-      u.rate = 1; u.pitch = 1.05;
-      u.onend = u.onerror = () => { if (current === b) stop(); };
-      current = b; b.classList.add('is-playing');
-      synth.speak(u);
+      current = b;
+      b.classList.add('is-playing');
+      // Sentence by sentence: it breathes between them, and Chrome cuts off
+      // anything longer than about 15 seconds.
+      const voice = pickVoice();
+      const lines = spoken(el.firstChild?.textContent || text);
+      lines.forEach((line, i) => {
+        const u = new SpeechSynthesisUtterance(line);
+        if (voice) u.voice = voice;
+        u.rate = 0.98;
+        u.onerror = () => { if (current === b) stop(); };
+        if (i === lines.length - 1) u.onend = u.onerror;
+        synth.speak(u);
+      });
     });
     el.appendChild(b);
   }
@@ -58,5 +81,5 @@ export function wireListen() {
   });
   mo.observe(document.body, { childList: true, subtree: true, characterData: true });
   scan();
-  return () => { mo.disconnect(); stop(); };
+  return () => { mo.disconnect(); document.removeEventListener('close', stop, true); stop(); };
 }

@@ -9,7 +9,10 @@ describe("ask about a float", () => {
     expect(validateAskInput({ wmo: 2901623, question: "a".repeat(401) })).toBeNull();
   });
   it("keeps only the last 6 turns of history", () => {
-    const history = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", text: `t${i}` }));
+    const history = Array.from({ length: 10 }, (_, i) => ({
+      role: i % 2 ? "assistant" : "user",
+      text: `t${i}`,
+    }));
     const v = validateAskInput({ wmo: 2901623, question: "hi", history });
     expect(v?.history.length).toBe(MAX_TURNS);
     expect(v?.history[0]?.text).toBe("t4");
@@ -19,18 +22,10 @@ describe("ask about a float", () => {
   });
 });
 
-describe("visit tag and optional name", () => {
+describe("visit tag", () => {
   const base = { wmo: 1902111, question: "how deep?" };
-  it("keeps a well-formed tag and a plain name", () => {
-    const v = validateAskInput({ ...base, session: "blue-otter-42", name: "  Ana  María " })!;
-    expect(v.session).toBe("blue-otter-42");
-    expect(v.name).toBe("Ana María");
-  });
-  it("drops odd tags and names but still accepts the question", () => {
-    const v = validateAskInput({ ...base, session: "x'); drop table", name: "<script>" })!;
-    expect(v.session).toBeNull();
-    expect(v.name).toBeNull();
-    expect(validateAskInput({ ...base, name: "x".repeat(41) })!.name).toBeNull();
+  it("keeps a well-formed tag and drops an odd one, but still takes the question", () => {
+    expect(validateAskInput({ ...base, session: "blue-otter-42" })!.session).toBe("blue-otter-42");
+    expect(validateAskInput({ ...base, session: "x'); drop table" })!.session).toBeNull();
   });
 });
-

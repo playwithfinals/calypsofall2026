@@ -1,13 +1,10 @@
 # Every night at 11:59 pm in India: fresh Argo data, committed to the repo. The
-# site reads these files from GitHub, so new data is live within minutes, with
+# site reads this file from GitHub, so new data is live within minutes, with
 # no republishing in Lovable. It is meant to run for years without anyone.
 #
-#   src/calypso/data/argo_sample.json  the 100 floats on the map, kept up to date
-#                                      by scripts/build-floats.ts
-#   public/data/history.json           where the same floats were in earlier months
-#
-# If Argo can't be read, it waits and tries again; if it still can't,
-# yesterday's files stay and the run shows as failed. Nothing is committed unless
+# The file is src/calypso/data/argo_sample.json, the 100 floats on the map, kept
+# up to date by scripts/build-floats.ts. If Argo can't be read, it waits and tries again; if it still can't,
+# yesterday's file stays and the run shows as failed. Nothing is committed unless
 # the tests and the build pass. Lovable builds from lovable-sync, so the job
 # commits there and then brings main to the same commit.
 # Run it by hand: Actions > Daily data > Run workflow.
@@ -84,10 +81,6 @@ jobs:
           python3 pipeline/fingerprint.py --stamp
           python3 pipeline/fingerprint.py
 
-      # Where those same floats were in earlier months (the date button).
-      - name: History
-        run: bun scripts/build-history.ts
-
       - name: Test and build
         run: |
           bun run test
@@ -96,7 +89,7 @@ jobs:
 
       - name: Commit
         run: |
-          git add src/calypso/data/argo_sample.json public/data/history.json
+          git add src/calypso/data/argo_sample.json
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

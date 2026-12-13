@@ -173,7 +173,7 @@ export function wireProvenance(floats) {
     });
     const foot = document.createElement('p');
     foot.className = 'oa-how-pop-foot';
-    foot.append(`From ${used ? used.name : meta.source}${float?.past ? ', read from the archive just now' : float?.live ? ', read straight from Argo just now' : meta.generatedAt ? `, saved ${utcDay(meta.generatedAt)}` : ''}.`);
+    foot.append(`From ${used ? used.name : meta.source}${float?.live ? ', read straight from Argo just now' : meta.generatedAt ? `, saved ${utcDay(meta.generatedAt)}` : ''}.`);
     const links = [];
     if (float) links.push({ href: rawReadingsUrl(float), text: 'Raw readings' });
     if (said.link) links.push(said.link);
@@ -187,8 +187,9 @@ export function wireProvenance(floats) {
     });
     pop.replaceChildren(title, ...body, foot);
 
-    // In fullscreen only the map window is drawn, so the popover goes there.
-    const host = document.fullscreenElement || document.webkitFullscreenElement || document.body;
+    // Inside the float's pop-up, or in fullscreen, it has to be part of that
+    // to be seen.
+    const host = btn.closest('dialog') || document.fullscreenElement || document.webkitFullscreenElement || document.body;
     if (pop.parentNode !== host) host.appendChild(pop);
     openBtn = btn;
     btn.setAttribute('aria-expanded', 'true');
@@ -208,7 +209,11 @@ export function wireProvenance(floats) {
     }
     if (openBtn && !pop.contains(e.target)) close(false);
   };
-  const onKey = (e) => { if (e.key === 'Escape' && openBtn) close(true); };
+  const onKey = (e) => {
+    if (e.key !== 'Escape' || !openBtn) return;
+    e.preventDefault(); // the float's pop-up behind it stays open
+    close(true);
+  };
   let frame = 0;
   const onMove = () => {
     if (!openBtn) return;
