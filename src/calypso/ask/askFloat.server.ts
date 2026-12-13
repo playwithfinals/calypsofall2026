@@ -1,6 +1,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { streamText } from "ai";
 import { createLovableAiGatewayRunIdFetch } from "./run-id.server";
+import { loadBundled } from "../data/bundled.js";
 import { loadArgoFloats } from "../data/index.js";
 import { generateFieldNote } from "../notes/fieldNotes.js";
 import { stripEmDashes, type AskInput } from "./askValidation";
@@ -115,6 +116,7 @@ export function buildAskMessages(float: Float, input: AskInput, dataNote = "") {
 
 export async function askAboutFloat(input: AskInput, apiKey: string | undefined, signal?: AbortSignal): Promise<AskResult> {
   if (!apiKey) return { error: "Asking questions isn't set up on this copy of the site yet." };
+  loadBundled();
   const bundled = (loadArgoFloats() as Float[]).find((f: Float) => f.wmo === input.wmo);
   let float: Float;
   let dataNote: string;

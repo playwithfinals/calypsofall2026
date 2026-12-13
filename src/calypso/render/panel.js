@@ -40,10 +40,7 @@ export function createInfoPanel(container, floats) {
       return;
     }
     panel.hidden = false;
-    // A float read live from the fleet is measured from now, not from the
-    // snapshot day.
-    const snap = float.liveServer ? new Date() : snapshotDate();
-    const { daysSince, status } = getFleetStatus(float, snap);
+    const { daysSince, status } = getFleetStatus(float, snapshotDate());
     // One format for each number everywhere on the page: 6.2°C, 1,176 dbar, Nov 12, 2026.
     const depth = Math.round(float.maxDepthDbar).toLocaleString('en-US');
     const day = new Date(float.time.slice(0, 10) + 'T00:00:00Z');
@@ -58,7 +55,7 @@ export function createInfoPanel(container, floats) {
     // The fallback sample is old (some floats from 2013), so skip the
     // "gone quiet" status for it.
     const statusLine = isLiveDataset
-      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${float.liveServer ? (daysSince < 1 ? 'Today' : `${daysText} ago`) : `${daysText} before the data was collected`}</button> · ${status}</div>`
+      ? `<div class="oa-panel-row" style="color: ${statusColor}"><button type="button" class="oa-how" data-how="age" aria-haspopup="dialog" aria-expanded="false">${daysText} before the data was collected</button> · ${status}</div>`
       : `<div class="oa-panel-row" style="opacity: 0.6">Historical reference profile</div>`;
     panel.innerHTML = `
       <div class="oa-panel-title">Float ${float.wmo}<button type="button" class="oa-panel-close" aria-label="Close the float log" title="Close">×</button></div>

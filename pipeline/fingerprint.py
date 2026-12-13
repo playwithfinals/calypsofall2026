@@ -28,7 +28,7 @@ def main(argv):
 
     if "--stamp" in argv:
         doc["sha256"] = computed
-        path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        path.write_text(json.dumps(doc, separators=(",", ":")) + "\n", encoding="utf-8")
         print(f"stamped {path.name}: sha256 {computed}")
         return 0
 

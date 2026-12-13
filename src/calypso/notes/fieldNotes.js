@@ -15,7 +15,9 @@ const DEPTH_BANDS = [
   { max: 200, word: 'a shallow dive, barely past the surface layer' },
   { max: 800, word: 'a solid mid-water dive' },
   { max: 1500, word: 'a deep dive' },
-  { max: Infinity, word: 'about as deep as these floats are built to go' },
+  { max: 2200, word: 'about as deep as a standard float is built to go' },
+  // Deep Argo floats go down to 4,000 or 6,000 m.
+  { max: Infinity, word: 'far below the 2,000 a standard float reaches. This is a Deep Argo float' },
 ];
 
 function bandFor(bands, value) {

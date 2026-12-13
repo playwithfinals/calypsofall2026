@@ -777,22 +777,6 @@ h1, h2, .oa-wordmark, .oa-calypso-heading {
 .oa-ask-input:focus { border-bottom-color: var(--oa-accent); }
 .oa-ask-send { background: var(--oa-ink); color: var(--oa-paper); border-color: var(--oa-ink); }
 .oa-ask-send:disabled { opacity: 0.5; cursor: default; transform: none; }
-/* Live status under the map: a small dot and one line. */
-.oa-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0 0; font-size: 12px; }
-.oa-live:empty { display: none; }
-.oa-live-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #9aa5a4; }
-.oa-live[data-state="checking"] .oa-live-dot { background: #9aa5a4; animation: oa-live-pulse 1s ease-in-out infinite; }
-.oa-live[data-state="down"] .oa-live-dot { background: #d08a2e; }
-.oa-live-text { flex: 1 1 260px; opacity: 0.75; line-height: 1.5; }
-/* Every float that surfaced this week: small dots under the featured ones. */
-/* Each dot is a zero-length stroke with a round cap, so it stays the same
-   size on screen at any zoom. */
-.oa-fleet { fill: none; stroke: var(--oa-ink); stroke-opacity: 0.55; stroke-width: 3.2px; stroke-linecap: round;
-  vector-effect: non-scaling-stroke; pointer-events: none; }
-.oa-fleet-ring { fill: none; stroke: var(--oa-accent); stroke-width: 1.6px; vector-effect: non-scaling-stroke; pointer-events: none; }
-@media (max-width: 640px) { .oa-fleet { stroke-width: 2.6px; } }
-@keyframes oa-live-pulse { 50% { box-shadow: 0 0 0 4px rgba(47, 158, 110, 0.18); } }
-@media (prefers-reduced-motion: reduce) { .oa-live-dot { animation: none !important; } }
 /* Profile button, top-right corner (like a video-call app's avatar). It sits
    above the top bar and at its right end when the bar is showing. */
 nav.oa-topnav { padding-right: 70px; }
@@ -936,15 +920,6 @@ img { max-width: 100%; height: auto; }
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid color-mix(in srgb, var(--oa-ink) 14%, transparent);
-  transform: translateY(-100%);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 350ms cubic-bezier(.2,.7,.2,1), opacity 250ms ease;
-}
-.oa-topnav-visible {
-  transform: none;
-  opacity: 1;
-  pointer-events: auto;
 }
 .oa-topnav-brand {
   font-family: 'Fraunces', Georgia, serif;
@@ -1026,7 +1001,6 @@ img { max-width: 100%; height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   html, body { scroll-behavior: auto; }
-  .oa-topnav { transition: none; }
 }
 
 /* Color touches */
@@ -1323,8 +1297,7 @@ img { max-width: 100%; height: auto; }
   transform-origin: center;
   transition: scale 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.float-marker:hover .oa-float-body { scale: 1.3; }
-.float-marker:active .oa-float-body { scale: 1.35 0.72; transition-duration: 90ms; }
+svg:active .is-hovered .oa-float-body { scale: 1.35 0.72; transition-duration: 90ms; }
 .oa-float-body.oa-dive { animation: oa-dive 720ms cubic-bezier(0.3, 0.6, 0.3, 1) both; }
 @keyframes oa-dive {
   0% { scale: 1.35 0.72; }
@@ -1407,7 +1380,6 @@ img { max-width: 100%; height: auto; }
 
 /* Phone-friendly fixes (19 Nov 2026). */
 /* Bigger, invisible tap area around each float dot. */
-.oa-float-hit { fill: transparent; }
 /* Float log asides, e.g. "(about 1,176 m)". */
 .oa-panel-aside { opacity: 0.6; }
 /* Top menu: short labels on phones; the full label stays for screen readers. */
@@ -1625,3 +1597,86 @@ html, body { font-size: 18px; }
 /* Footer waves at the very bottom, under the names. */
 .oa-footer { padding: 48px 24px 0; }
 .oa-footer-sea { position: static; height: 110px; margin: 28px -24px 0; }
+
+/* ---- Pages (13 Dec 2026) ----
+   One app, five pages (src/routes/_site.tsx). The bar is always there. */
+.oa-page { display: block; padding-top: 53px; min-height: 70vh; }
+.oa-page[hidden] { display: none; }
+.oa-next { max-width: 72ch; margin: 0 auto; padding: 40px 32px 72px; font-family: 'Fraunces', Georgia, serif; font-size: 22px; }
+.oa-next a { color: var(--oa-ink); text-decoration-color: var(--oa-accent); text-underline-offset: 5px; }
+.oa-next a:hover { color: var(--oa-accent); }
+/* Pages cross-fade; the bar stays still. */
+.oa-topnav { view-transition-name: oa-bar; }
+.oa-profile { view-transition-name: oa-profile; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+.oa-page:has(.oa-hero) { padding-top: 0; }
+
+/* The map page: a wider map, so 100 floats and their numbers have room,
+   but never so tall that the slider falls off the screen. */
+.oa-atlas-section { padding-top: 24px; --oa-map: min(1200px, max(640px, (100vh - 290px) * 2)); }
+.oa-atlas-head, .oa-map-window, .oa-inspector, .oa-stats.oa-stats-under { max-width: var(--oa-map); }
+.oa-atlas-head { margin-bottom: 18px; }
+.oa-atlas-head h2 { margin: 0 0 10px; }
+.oa-atlas-head p { max-width: none; font-size: 16px; }
+#map svg:focus { outline: none; }
+#map svg:focus-visible:not(.by-pointer) { outline: 3px solid var(--oa-accent); outline-offset: -3px; }
+
+/* The temperature under each dot. */
+.oa-float-number {
+  display: none; pointer-events: none;
+  font: 500 9.5px 'Commissioner', ui-sans-serif, system-ui, sans-serif;
+  fill: var(--oa-ink); stroke: var(--oa-paper); stroke-width: 2.4px; stroke-opacity: 0.75; paint-order: stroke;
+}
+.has-numbers .oa-float-number { display: block; }
+.is-hovered .oa-float-body { scale: 1.3; }
+
+.oa-map-card {
+  position: absolute; top: 16px; left: 16px; z-index: 15; margin: 0; padding: 7px 12px;
+  font-size: 14px; line-height: 1.4; border-radius: 6px;
+  background: color-mix(in srgb, var(--oa-paper) 92%, transparent); border: 1px solid color-mix(in srgb, var(--oa-ink) 35%, transparent);
+}
+.oa-map-card:empty { display: none; }
+.oa-map-card button {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; margin-left: 6px;
+  text-decoration: underline; text-decoration-color: var(--oa-accent); text-underline-offset: 3px;
+}
+.oa-map-window:fullscreen .oa-map-card button { display: none; }
+
+.oa-depth {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 15;
+  box-sizing: border-box; width: min(620px, calc(100% - 32px)); padding: 8px 14px;
+  display: flex; align-items: center; gap: 12px; font-size: 14px; border-radius: 6px;
+  background: color-mix(in srgb, var(--oa-paper) 92%, transparent); border: 1px solid color-mix(in srgb, var(--oa-ink) 35%, transparent);
+}
+.oa-depth input { flex: 1; min-width: 0; height: 24px; margin: 0; accent-color: var(--oa-ink); cursor: pointer; }
+.oa-depth output { flex: none; width: 13.5em; display: flex; justify-content: space-between; gap: 12px; }
+/* Phones: the map is small, so the card and the slider go under it. */
+@media (max-width: 720px) {
+  .oa-atlas-section { padding-left: 16px; padding-right: 16px; }
+  .oa-map-window:not(:fullscreen) { aspect-ratio: auto; display: flex; flex-direction: column; }
+  .oa-map-window:not(:fullscreen) #map { aspect-ratio: 4 / 3; height: auto; }
+  .oa-map-window:not(:fullscreen) .oa-map-card,
+  .oa-map-window:not(:fullscreen) .oa-depth { position: static; transform: none; width: auto; border: 0; border-top: 1px solid color-mix(in srgb, var(--oa-ink) 20%, transparent); border-radius: 0; }
+  .oa-depth { flex-wrap: wrap; gap: 2px 12px; }
+  .oa-depth output { width: 100%; }
+}
+
+/* Names on the map stay about the same size when you zoom in. */
+.oa-sea-name { font-size: calc(10px * var(--oa-text, 1)); }
+.oa-line-name { font-size: calc(8px * var(--oa-text, 1)); }
+
+.oa-inspector { scroll-margin-top: 64px; }
+/* Spare height next to the charts goes under the last line, not between lines. */
+.oa-inspector .oa-panel { grid-template-rows: auto auto auto auto 1fr; }
+/* Fullscreen: the log starts below the two map buttons. */
+.oa-map-window:fullscreen .oa-panel { top: 100px; max-height: calc(100% - 120px); box-sizing: border-box; }
+
+.oa-page > .oa-section:first-child:not(.oa-atlas-section) { padding-top: 56px; }
+
+/* The numbered steps in the ten-day loop are buttons. */
+.oa-f1-callout { cursor: pointer; outline: none; }
+.oa-f1-callout:hover .oa-f1-box, .oa-f1-callout:focus-visible .oa-f1-box { stroke: var(--oa-accent); stroke-width: 5; }

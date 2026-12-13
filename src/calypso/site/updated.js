@@ -1,5 +1,5 @@
 // The clock at the top of the page: how long ago the daily data job ran
-// (`iso`, from public/data/fleet.json), e.g. "Data updated 3 hours ago".
+// (`iso`, from the data file), e.g. "Data updated 3 hours ago".
 // Ticks every minute; the exact time is in the tooltip.
 export function wireUpdated(el, iso) {
   const at = new Date(iso);

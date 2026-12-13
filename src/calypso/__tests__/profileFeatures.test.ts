@@ -9,6 +9,9 @@ import {
   valueAt,
 } from "../site/profileFeatures.js";
 import { loadArgoFloats } from "../data/index.js";
+import { loadBundled } from "../data/bundled.js";
+
+loadBundled();
 
 type Reading = { pressureDbar: number; temperatureC: number; salinityPsu: number };
 type Float = { maxDepthDbar: number; depthProfile: Reading[] };

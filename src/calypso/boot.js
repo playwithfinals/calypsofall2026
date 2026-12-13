@@ -1,10 +1,9 @@
-// Starts everything on the page (markup is in src/routes/index.tsx).
+// Starts everything on the page (markup is in src/routes/_site.tsx).
 // Returns a cleanup function that removes listeners and timers.
 import { createMap } from './render/map.js';
 import { createInfoPanel } from './render/panel.js';
 import { loadArgoFloats, getDatasetMeta, useDataFile } from './data/index.js';
 import { fetchDataFile } from './data/remote.js';
-import { wireThresholdNav } from './site/threshold.js';
 import { wireFullscreen, onFullscreenChange } from './site/fullscreen.js';
 import { createLiteYoutube } from './site/liteYoutube.js';
 import { selectedFloatId } from './state/store.js';
@@ -13,18 +12,18 @@ import { wireDriftReplay } from './site/driftReplay.js';
 import { wireListen } from './site/listen.js';
 import { wireCycleAnim } from './site/cycleAnim.js';
 import { wireSources } from './site/sources.js';
-import { wireFleet } from './site/fleet.js';
+import { wireMapReadout } from './site/mapReadout.js';
 import { wireUpdated } from './site/updated.js';
 import { wireProfile } from './site/profile.js';
 import { wireProvenance } from './site/provenance.js';
 
 export function bootCalypso() {
-  // First the newest data file from GitHub (if it answers within 3 s),
-  // then everything else.
+  // First the newest data file from GitHub, or the copy built into the
+  // site if GitHub is slow or down; then everything else.
   let stop = null;
   let cancelled = false;
   fetchDataFile('src/calypso/data/argo_sample.json')
-    .then((file) => file && useDataFile(file))
+    .then((file) => useDataFile(file) || import('./data/bundled.js').then((m) => m.loadBundled()))
     .finally(() => { if (!cancelled) stop = start(); });
   return () => {
     cancelled = true;
@@ -51,29 +50,26 @@ function start() {
     const meta = getDatasetMeta();
     const statusEl = document.getElementById('oa-data-status');
     if (statusEl) {
-      statusEl.textContent = `On this page: ${meta.floatCount} featured floats from ${meta.source}.`;
+      statusEl.textContent = `On the map: ${meta.floatCount} floats, collected ${String(meta.generatedAt).slice(0, 16).replace('T', ' ')} UTC.`;
     }
   }
 
-  wireThresholdNav();
   wireFullscreen();
 
   const container = document.getElementById('map');
   const uiLayer = document.getElementById('oa-map-ui');
-  // The featured floats, with full profiles in the data file.
-  const featured = loadArgoFloats();
-  // Every float the float log can show: the featured ones, plus any
-  // float from the fleet that someone clicks (site/fleet.js adds it).
-  const floats = [...featured];
-  let fleetRows = null;
-  let setFleetOnMap = null;
+  const floats = loadArgoFloats();
 
   let currentDispose = null;
   let destroyed = false;
 
-  // Builds the map for the container's current size. Runs on load and
-  // whenever the size changes (fullscreen, resize).
+  // Builds the map for the container's current size. Runs the first time
+  // the map page is open, and whenever the map changes size after that
+  // (fullscreen, resize). Going to another page and back keeps the map.
+  let builtWidth = 0;
   function mountMap() {
+    if (!container.clientWidth || container.clientWidth === builtWidth) return;
+    builtWidth = container.clientWidth;
     currentDispose?.();
     currentDispose = null;
     container.querySelectorAll('svg, .oa-loading').forEach((el) => el.remove());
@@ -83,24 +79,16 @@ function start() {
     loading.textContent = 'Casting nets\u2026';
     container.appendChild(loading);
 
-    createMap(container, featured, { onFleetPick: (wmo) => fleet.pick(wmo) }).then(({ dispose, setFleet }) => {
+    createMap(container, floats).then(({ dispose }) => {
       if (destroyed) { dispose(); return; }
       currentDispose = dispose;
-      setFleetOnMap = setFleet;
-      if (fleetRows) setFleet(fleetRows);
       loading.remove();
     });
   }
 
-  // The fleet's dots on the map (site/fleet.js).
-  const fleet = wireFleet(document.getElementById('oa-live'), floats, (rows) => {
-    fleetRows = rows;
-    setFleetOnMap?.(rows);
-  }, (iso) => disposers.push(wireUpdated(document.getElementById('oa-updated'), iso)));
-  disposers.push(fleet.dispose);
-
-  mountMap();
-  renderStats(document.getElementById('oa-stats'), featured);
+  disposers.push(wireUpdated(document.getElementById('oa-updated'), getDatasetMeta().generatedAt));
+  disposers.push(wireMapReadout(floats));
+  renderStats(document.getElementById('oa-stats'), floats);
   // The float log sits under the map, and moves into the map only in
   // fullscreen.
   const inspector = document.getElementById('oa-inspector') || uiLayer;
@@ -114,7 +102,7 @@ function start() {
   disposers.push(wireDriftReplay(document.getElementById('oa-inspector'), floats));
   disposers.push(wireAskFloat(document.getElementById('oa-inspector')));
   disposers.push(wireSources(floats, document.getElementById('oa-inspector')));
-  disposers.push(wireProvenance(featured, floats));
+  disposers.push(wireProvenance(floats));
   disposers.push(wireProfile());
 
   // The ten-day cycle animation (a general picture, not one float).
@@ -122,21 +110,18 @@ function start() {
   const offPanelFs = onFullscreenChange(placePanel);
   disposers.push(offPanelFs);
 
-
-  // Debounced: resize events fire many times and a rebuild is ~270 elements.
+  // Debounced, because a resize fires many times.
   let remountTimer = null;
-  function scheduleRemount() {
+  const sizes = new ResizeObserver(() => {
     clearTimeout(remountTimer);
-    remountTimer = setTimeout(mountMap, 150);
-  }
-  window.addEventListener('resize', scheduleRemount);
-  const offFullscreen = onFullscreenChange(scheduleRemount);
+    remountTimer = setTimeout(mountMap, builtWidth ? 150 : 0);
+  });
+  sizes.observe(container);
 
   return () => {
     destroyed = true;
     clearTimeout(remountTimer);
-    window.removeEventListener('resize', scheduleRemount);
-    offFullscreen();
+    sizes.disconnect();
     currentDispose?.();
     disposers.forEach((d) => d?.());
     selectedFloatId.value = null;
@@ -146,7 +131,7 @@ function start() {
   };
 }
 
-// The row of numbers above the map, all computed from the data.
+// The row of numbers under the map, all computed from the data.
 function renderStats(el, floats) {
   if (!el || !floats.length) return;
   const deepest = Math.max(...floats.map((f) => f.maxDepthDbar));
@@ -154,7 +139,7 @@ function renderStats(el, floats) {
   const readings = floats.reduce((n, f) => n + f.depthProfile.length, 0);
   const fixes = floats.reduce((n, f) => n + f.trajectory.length, 0);
   const stats = [
-    [String(floats.length), 'Featured floats', 'floats'],
+    [String(floats.length), 'Floats', 'floats'],
     [`${Math.round(deepest).toLocaleString('en-US')}`, 'Deepest reading (dbar)', 'deepest'],
     [`${Math.min(...temps).toFixed(1)} to ${Math.max(...temps).toFixed(1)}`, 'Surface temperature (°C)', 'surface'],
     [readings.toLocaleString('en-US'), 'Readings', 'readings'],

@@ -4,7 +4,8 @@
 
 Thousands of small robots (Argo floats) drift through the ocean. Every ten days each one
 sinks to 2,000 metres, rises back up measuring the water, and sends home what it found.
-calypso puts a recent sample of them on a map: pick a float to see what it measured, replay
+calypso puts 100 of them on a map, spread over the whole ocean: slide down to see the
+temperature at any depth, pick a float to see what it measured, replay
 where it drifted, and click any number to see where it came from.
 
 By **Bhavishya Srivastava** · Research project, junior year, Fall 2026.
@@ -36,10 +37,9 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 
 | Feature | Without any setup | What turns on the extra |
 |---|---|---|
-| Map, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
+| Map of 100 floats, depth slider, float log, charts, drift replay, Fig. 1 | ✅ works | nothing needed |
 | Note under each float | ✅ written by simple built-in rules | nothing needed |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
-| More of the fleet as small dots: one float with good readings per 10° square (about 385), rebuilt every morning; tap a dot to read its newest profile live | ✅ works | nothing needed |
 | Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the map
@@ -67,30 +67,23 @@ bun run build     # production build
 
 ### The float data updates itself
 
-Every day at 06:00 UTC a GitHub Action (`.github/workflows/refresh-data.yml`) builds the
-featured floats and the fleet dots from the live Argo servers and commits them. The page
-reads those files from GitHub, so new data is live within minutes, without republishing in
-Lovable; the clock at the top of the page says when it last ran. If a step fails, yesterday's
-data stays, and nothing is committed unless the tests and build pass. To run it now:
-GitHub → **Actions** → **Daily data** → **Run workflow**.
+Every day at 06:00 UTC a GitHub Action (`.github/workflows/refresh-data.yml`) runs
+`scripts/build-floats.ts`. It opens the newest file of every float that surfaced in the last
+7 days (about 2,900) on the Argo GDAC, or its Amazon S3 copy, keeps the complete profiles,
+picks 100 spread over the ocean and gets their drift from Ifremer's ERDDAP. The page reads
+the result from GitHub, so new data is live within minutes, without republishing in Lovable;
+the clock on the first page says when it last ran. If anything fails, yesterday's data stays.
+To run it now: GitHub → **Actions** → **Daily data** → **Run workflow**.
 
-To take a snapshot by hand instead you need **Python 3.12**
-(argopy's dependencies don't all support newer Python yet).
+To do it by hand (about two minutes):
 
 ```bash
-cd pipeline
-python3.12 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python build_dataset.py            # rewrites src/calypso/data/argo_sample.json
-                                   # --source erddap|s3|gdac picks one server
-python fingerprint.py              # checks the data still matches its check code
-python make_figures.py             # redraws Figs. 2-4 in public/figures/
+bun scripts/build-floats.ts                 # writes src/calypso/data/argo_sample.json
+python pipeline/fingerprint.py --stamp      # adds the check code
+python pipeline/fingerprint.py              # checks the data still matches it
+pip install -r pipeline/requirements.txt
+python pipeline/make_figures.py             # redraws Figs. 2-4 in public/figures/
 ```
-
-The script tries Ifremer's ERDDAP server first, then two other Argo servers, and as a last
-resort a saved sample of older floats. Some Argo servers refuse traffic from cloud
-machines, so run it from a home or university network.
 
 ---
 
@@ -98,14 +91,15 @@ machines, so run it from a home or university network.
 
 | Path | What it is |
 |---|---|
-| `src/routes/index.tsx` | The page itself (all the text and sections) |
+| `src/routes/_site.tsx` | All five pages (text and markup); `_site.map.tsx` and the others only set each page's title |
 | `src/calypso/boot.js` | Starts the map and everything else once the page loads |
 | `src/calypso/render/` | The map and the float log |
 | `src/calypso/site/` | Smaller pieces: Fig. 1 (`cycleAnim.js`), drift replay, sources, "how do we know?" notes, floats bobbing |
 | `src/calypso/notes/` | Field-note rules and float status (on schedule, overdue, gone quiet) |
 | `src/calypso/ask/` | "Ask this float": the server builds the prompt only from the bundled data |
 | `src/calypso/data/` | The float data snapshot and how the page reads it |
-| `pipeline/` | Python: the data snapshot script and the figure script (both run daily by GitHub Actions; tests run on every push) |
+| `scripts/build-floats.ts` | Picks the 100 floats and writes the data file, daily |
+| `pipeline/` | Python: the data check code and the figures |
 | `public/figures/` | Figs. 2-4, drawn by `pipeline/make_figures.py` (matplotlib + GSW/TEOS-10) |
 | `src/calypso/__tests__/` | Tests, including security checks on the AI endpoint |
 
@@ -116,8 +110,8 @@ Lovable's AI gateway (set in `src/calypso/ask/askFloat.server.ts`).
 
 ## Hosting
 
-The public site is hosted on [Lovable](https://lovable.dev), which runs the page and the two
-server functions ("Ask this float" and the status check) and stores asked questions. Questions
+The public site is hosted on [Lovable](https://lovable.dev), which runs the page and one
+server function ("Ask this float") and stores asked questions. Questions
 and answers are saved for this research project without names or personal details and are
 not shown to other visitors.
 

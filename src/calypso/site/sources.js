@@ -4,16 +4,15 @@ import { getDatasetMeta } from '../data/index.js';
 import { openRideDown } from './rideDown.js';
 
 // Where the data comes from:
-// 1. "All sources" on the data line lists every server the script can
-//    use and marks the one this data came from.
+// 1. "All sources" on the data line lists the official servers behind
+//    each part of the page.
 // 2. A line under the selected float names its server and data centre
 //    and links to its raw readings.
 
 export const SERVERS = [
-  { source: 'live ERDDAP', name: 'Ifremer ERDDAP', what: 'Live query server, tried first', url: 'https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.html' },
-  { source: 'live GDAC (S3)', name: 'Argo GDAC mirror on Amazon S3', what: 'Public copy of every float file', url: 'https://argo-gdac-sandbox.s3.amazonaws.com/pub/index.html' },
-  { source: 'live GDAC (https direct)', name: 'Ifremer GDAC file server', what: 'The Global Data Assembly Centre itself', url: 'https://data-argo.ifremer.fr/' },
-  { source: 'bundled reference sample', name: 'argopy reference sample', what: 'A fixed, verified set of older floats, last resort', url: 'https://github.com/euroargodev/argopy-data' },
+  { source: 'live GDAC (https direct)', name: 'Argo GDAC (Ifremer)', what: 'Every temperature, salinity and pressure reading on the map comes from here', url: 'https://data-argo.ifremer.fr/' },
+  { source: 'live GDAC (S3)', name: 'Argo GDAC mirror on Amazon S3', what: 'The official copy, used for any file the GDAC doesn’t send', url: 'https://argo-gdac-sandbox.s3.amazonaws.com/pub/index.html' },
+  { source: 'live ERDDAP', name: 'Ifremer ERDDAP', what: 'The surface positions in the drift replay, and newer readings for questions', url: 'https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.html' },
 ];
 
 // The eleven national Data Assembly Centres that process Argo data.
@@ -56,15 +55,14 @@ function serverList(meta) {
   const ol = document.createElement('ol');
   for (const s of SERVERS) {
     const li = document.createElement('li');
-    if (s.source === meta.source) li.className = 'is-used';
     const what = document.createElement('span');
-    what.textContent = s.source === meta.source ? `${s.what}. The data on this page came from here.` : `${s.what}.`;
+    what.textContent = `${s.what}.`;
     li.append(ext(s.url, s.name), what);
     ol.appendChild(li);
   }
   const foot = document.createElement('p');
   foot.className = 'oa-src-list-foot';
-  foot.append('The script tries them in this order and writes down which one answered. The floats themselves belong to the ', ext('https://argo.ucsd.edu', 'Argo Program'), '.');
+  foot.append('The floats themselves belong to the ', ext('https://argo.ucsd.edu', 'Argo Program'), '.');
   box.append(ol, foot);
   // Short check code from the data's SHA-256 (full hash on hover).
   if (meta.sha256) {
@@ -128,15 +126,13 @@ export function wireSources(floats, inspector) {
 
       const line = document.createElement('p');
       line.className = 'oa-src-line';
-      line.append(f.liveServer ? `Source: ${f.liveServer}, live` : `Source: ${used ? used.name : meta.source}`);
+      line.append(`Source: ${used ? used.name : meta.source}`);
       if (f.dac) line.append(`, processed by ${DACS[f.dac] || f.dac.toUpperCase()}`);
       line.append('. ');
       // The official page first: Euro-Argo's record of the float (its
       // launch, every dive, all charts and files).
       const links = [ext(`https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`, 'Full official record (Euro-Argo)')];
-      if (meta.source === 'live ERDDAP') {
-        links.push(ext(rawReadingsUrl(f), 'Raw measurements'));
-      }
+      links.push(ext(rawReadingsUrl(f), 'Raw measurements'));
       if (f.dac) links.push(ext(`https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/`, 'Data files'));
       links.forEach((a, i) => { if (i) line.append(' · '); line.append(a); });
       row.append(ride, line);

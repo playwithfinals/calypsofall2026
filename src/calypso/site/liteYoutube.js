@@ -28,6 +28,8 @@ export function createLiteYoutube(videoId, title) {
     iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
     iframe.allowFullscreen = true;
     wrap.replaceChild(iframe, thumb);
+    // Leaving the page it's on stops the video (see the router's layout).
+    window.addEventListener('calypso:view', () => wrap.replaceChildren(thumb), { once: true });
   });
 
   wrap.appendChild(thumb);

@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { loadFleetFloat, parseFleetIndex, thinFleet } from "../ask/fleet.server";
-import { validateFleetPick } from "../fleet.functions";
+import { isComplete, loadFleetFloat, parseFleetIndex, parseTracks, spreadOut } from "../ask/fleet.server";
 
 // Real lines from the Argo GDAC's index of this week's profiles, and a
 // real profile file (float 1902111, cycle 89).
@@ -70,25 +69,12 @@ describe("opening a fleet float", () => {
     // a float that isn't in this week's index
     expect(await loadFleetFloat(1234567, fake as unknown as typeof fetch, now)).toBeNull();
   });
-
-  it("opens only a real float's own profile file", () => {
-    const file = "bodc/1902111/profiles/R1902111_089.nc";
-    expect(validateFleetPick({ wmo: 1902111, file })).toEqual({ wmo: 1902111, file });
-    for (const bad of [
-      { wmo: 1902112, file }, // another float's file
-      { wmo: 1902111, file: "../etc/passwd" },
-      { wmo: 1902111, file: "https://evil.example/R1902111_089.nc" },
-      { wmo: 1902111, file: "bodc/1902111/profiles/BR1902111_089.nc" },
-      { wmo: "x", file },
-      null,
-    ]) expect(() => validateFleetPick(bad)).toThrow();
-  });
 });
 
 describe("the daily fleet build", () => {
   it("keeps only floats whose newest profile opens", async () => {
     vi.resetModules();
-    const { buildFleet } = await import("../ask/fleet.server");
+    const { openFleet } = await import("../ask/fleet.server");
     const rows = [
       "bodc/1902111/profiles/R1902111_089.nc,20261211085558,49.92,-48.696,A,846,BO,x",
       "aoml/4902915/profiles/R4902915_700.nc,20261211002920,27.2,-91.06,A,854,AO,x", // all readings flagged bad
@@ -99,17 +85,56 @@ describe("the daily fleet build", () => {
       if (url.includes("4902915")) return new Response(new ArrayBuffer(8)); // unreadable: counts as failed
       return new Response(nc);
     });
-    const out = await buildFleet(fake as unknown as typeof fetch, Date.parse("2026-12-12T00:00:00Z"), 4);
+    const out = await openFleet(fake as unknown as typeof fetch, Date.parse("2026-12-12T00:00:00Z"), 4);
     expect(out.checked).toBe(122);
     expect(out.floats.some((x) => x.wmo === 4902915)).toBe(false);
     expect(out.floats.some((x) => x.wmo === 1902111)).toBe(true);
   });
 });
 
-describe("thinning the map", () => {
-  const f = (wmo: number, lat: number, lon: number, time: string) => ({ wmo, cycle: 1, lat, lon, time, dac: "aoml", file: "" });
-  it("keeps the newest float per 10-degree square", () => {
-    const floats = [f(1, 1, 1, "2026-12-05"), f(2, 2, 2, "2026-12-09"), f(3, 3, 3, "2026-12-01"), f(4, 45, -30, "2026-12-02")];
-    expect(thinFleet(floats).map((x) => x.wmo)).toEqual([2, 4]);
+describe("picking the floats on the map", () => {
+  const float = (depths: number[]) =>
+    ({ depthProfile: depths.map((pressureDbar) => ({ pressureDbar, temperatureC: 5, salinityPsu: 35 })) }) as Parameters<typeof isComplete>[0];
+  const every100 = Array.from({ length: 20 }, (_, i) => 5 + i * 100);
+
+  it("keeps only profiles that run from the surface to the bottom without a hole", () => {
+    expect(isComplete(float(every100))).toBe(true);
+    expect(isComplete(float([]))).toBe(false);
+    expect(isComplete(float(every100.slice(5)))).toBe(false); // starts 505 dbar down
+    expect(isComplete(float(every100.slice(0, 10)))).toBe(false); // stops at 905
+    expect(isComplete(float(every100.filter((p) => p !== 905)))).toBe(false); // 200 dbar hole
+  });
+
+  it("spreads floats out, across the date line too", () => {
+    const at = (wmo: number, lon: number) => ({ wmo, lat: 0, lon });
+    const picked = spreadOut([at(1, 179), at(2, -179), at(3, 0), at(4, 1)], 2);
+    expect(picked.map((f) => f.wmo)).toEqual([1, 3]);
+    expect(spreadOut([], 5)).toEqual([]);
+  });
+
+  it("makes one track per float, one position per dive, oldest first", () => {
+    const csv = [
+      "platform_number,cycle_number,time,latitude,longitude",
+      ",,UTC,degrees_north,degrees_east",
+      "7,2,2026-12-11T00:00:00Z,1.5,2.5",
+      "7,1,2026-12-01T00:00:00Z,1,2",
+      "7,1,2026-12-01T05:00:00Z,1.1,2.1",
+      "8,1,2026-12-01T00:00:00Z,NaN,2",
+    ].join("\n");
+    const tracks = parseTracks(csv);
+    expect(tracks.get(7)!.map((p) => p.lat)).toEqual([1.1, 1.5]);
+    expect(tracks.has(8)).toBe(false);
+  });
+});
+
+describe("the data file on the page", () => {
+  it("has 100 different floats, each complete and with a drift track", async () => {
+    const { loadBundled } = await import("../data/bundled.js");
+    const { loadArgoFloats } = await import("../data/index.js");
+    loadBundled();
+    const floats = loadArgoFloats() as Parameters<typeof isComplete>[0][];
+    expect(new Set(floats.map((f) => f.wmo)).size).toBe(100);
+    expect(floats.filter((f) => !isComplete(f))).toEqual([]);
+    expect(floats.every((f) => f.trajectory.length >= 5)).toBe(true);
   });
 });

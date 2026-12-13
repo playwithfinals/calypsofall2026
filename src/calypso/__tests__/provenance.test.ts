@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { explain, wireProvenance } from "../site/provenance.js";
 import { getDatasetMeta, loadArgoFloats } from "../data/index.js";
 import { selectedFloatId } from "../state/store.js";
+import { loadBundled } from "../data/bundled.js";
+
+loadBundled();
 
 type Float = {
   wmo: number;

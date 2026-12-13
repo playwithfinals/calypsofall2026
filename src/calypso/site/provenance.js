@@ -28,15 +28,11 @@ const extreme = (floats, key, pick) => floats.reduce((a, b) => (pick(b[key], a[k
 // Returns { lines: string[], link?: { href, text } } for one number.
 export function explain(key, { floats, meta, float, now = new Date() }) {
   const n = floats.length;
-  const isErddap = meta.source === 'live ERDDAP';
-  const isGdac = meta.source.startsWith('live GDAC');
 
   switch (key) {
     case 'floats': {
       const lines = [`${n} floats, counted straight from the dataset file the pipeline saved${meta.generatedAt ? ` on ${utcDay(meta.generatedAt)}` : ''}. Each one is shown by its latest profile.`];
-      if (isErddap) lines.push('The pipeline asks for floats that reported in the last 30 days, at most three from each of six ocean regions and two from the Arctic, so the map covers the whole planet instead of one patch.');
-      else if (isGdac) lines.push('On this run the pipeline read a short, fixed list of floats, one per ocean basin, file by file.');
-      else if (meta.source === 'bundled reference sample') lines.push('This is the bundled reference sample: real floats, but older ones, used only when no live server answers.');
+      lines.push('The pipeline opens the newest file of every float that surfaced in the last 7 days, keeps the complete profiles (from within 10 dbar of the surface down to at least 1,900), and picks floats as far apart as possible, so the map covers the whole ocean.');
       return { lines };
     }
     case 'deepest': {
@@ -45,7 +41,7 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
         `${num(f.maxDepthDbar)} dbar, the deepest reading in any of the ${n} profiles. It came from float ${f.wmo} on ${utcDay(f.time)}.`,
         `Floats measure pressure, not depth. One decibar is about one metre of seawater, so that is roughly ${metres(f.maxDepthDbar)} m down.`,
       ];
-      if (isErddap) lines.push('The pipeline only asks for readings from 0 to 2,000 dbar, the depth a standard Argo float profiles to.');
+      lines.push(`A standard Argo float dives to 2,000 dbar before it comes up.${f.maxDepthDbar > 2200 ? ' This one is a Deep Argo float, built to go much further.' : ''}`);
       return { lines };
     }
     case 'surface': {
@@ -108,14 +104,6 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
       const { daysSince } = getFleetStatus(float, now);
       const passed = daysSince < 1 ? 'Less than a day passed'
         : `${daysSince} whole ${daysSince === 1 ? 'day' : 'days'} passed`;
-      if (float.liveServer) {
-        return {
-          lines: [
-            `${passed} between this profile, at ${utcClock(float.time)} UTC on ${utcDay(float.time)}, and now. It was read live from the float's newest file on the ${float.liveServer}.`,
-            'A float comes up about every 10 days, so up to 15 days counts as on schedule, up to 30 as overdue, and anything longer as gone quiet.',
-          ],
-        };
-      }
       return {
         lines: [
           `${passed} between this profile, at ${utcClock(float.time)} UTC on ${utcDay(float.time)}, and the moment the data on this page was collected${meta.generatedAt ? ` (${utcDay(meta.generatedAt)})` : ''}.`,
@@ -130,9 +118,7 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
 
 const FLOAT_KEYS = new Set(['temp', 'depth', 'time', 'age']);
 
-// `floats` are the featured floats (the numbers above the map); `lookup`
-// also has any fleet float opened from the map.
-export function wireProvenance(floats, lookup = floats) {
+export function wireProvenance(floats) {
   const meta = getDatasetMeta();
   const used = SERVERS.find((s) => s.source === meta.source);
 
@@ -171,9 +157,9 @@ export function wireProvenance(floats, lookup = floats) {
 
   const open = (btn, viaKeyboard) => {
     const key = btn.dataset.how;
-    const float = FLOAT_KEYS.has(key) ? lookup.find((f) => f.wmo === selectedFloatId.value) : null;
+    const float = FLOAT_KEYS.has(key) ? floats.find((f) => f.wmo === selectedFloatId.value) : null;
     if (FLOAT_KEYS.has(key) && !float) return;
-    const said = explain(key, { floats, meta, float, now: float?.liveServer ? new Date() : snapshotDate() });
+    const said = explain(key, { floats, meta, float, now: snapshotDate() });
     if (!said) return;
 
     close(false);
@@ -189,7 +175,7 @@ export function wireProvenance(floats, lookup = floats) {
     foot.className = 'oa-how-pop-foot';
     foot.append(`From ${used ? used.name : meta.source}${meta.generatedAt ? `, saved ${utcDay(meta.generatedAt)}` : ''}.`);
     const links = [];
-    if (float && meta.source === 'live ERDDAP') links.push({ href: rawReadingsUrl(float), text: 'Raw readings' });
+    if (float) links.push({ href: rawReadingsUrl(float), text: 'Raw readings' });
     if (said.link) links.push(said.link);
     links.forEach((link, i) => {
       const a = document.createElement('a');

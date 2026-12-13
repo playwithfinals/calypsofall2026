@@ -7,6 +7,9 @@ import { allowRequest, clientKey, resetRateLimits } from "../ask/rateLimit.serve
 import { buildAskMessages } from "../ask/askFloat.server";
 import { loadArgoFloats } from "../data/index.js";
 import { SECURITY_HEADERS, withSecurityHeaders } from "../../lib/security-headers";
+import { loadBundled } from "../data/bundled.js";
+
+loadBundled();
 
 const ROOT = join(__dirname, "..", "..", "..");
 

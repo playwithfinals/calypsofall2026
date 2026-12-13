@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { buildAskMessages, keyFacts } from "../ask/askFloat.server";
 import { loadArgoFloats } from "../data/index.js";
+import { loadBundled } from "../data/bundled.js";
+
+loadBundled();
 
 type Reading = { pressureDbar: number; temperatureC: number; salinityPsu: number };
 type Float = { wmo: number; depthProfile: Reading[] };

@@ -8,8 +8,8 @@ Makes the site's science figures from the bundled float data
 
 Seawater properties use TEOS-10 through GSW-Python (the standard since 2010):
 Absolute Salinity, Conservative Temperature and potential density
-(sigma0, referenced to 0 dbar). The data are argopy "standard" mode: adjusted
-values where available and only QC flags 1-2, as written by build_dataset.py.
+(sigma0, referenced to 0 dbar). The data are adjusted values where available and
+only QC flags 1-2, as written by scripts/build-floats.ts.
 Colours match the map: each float is coloured by its surface temperature.
 
   python make_figures.py

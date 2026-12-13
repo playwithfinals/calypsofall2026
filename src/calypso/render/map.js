@@ -3,16 +3,15 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity, zoomTransform } from 'd3-zoom';
 import { effect } from '@preact/signals-core';
 import { theme, tempColor } from '../theme.js';
-import { selectedFloatId } from '../state/store.js';
+import { selectedFloatId, hoveredFloatId, mapDepth } from '../state/store.js';
+import { valueAt } from '../site/profileFeatures.js';
 import { createTerminatorLayer } from './terminator.js';
 import { bobFor, splash } from '../site/floatLife.js';
 import { getDatasetMeta, snapshotDate } from '../data/index.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-// `onFleetPick(wmo)` is called when someone clicks one of the fleet dots
-// (every float that surfaced this week; see setFleet below).
-export async function createMap(container, floats, { onFleetPick } = {}) {
+export async function createMap(container, floats) {
   const width = container.clientWidth || 960;
   const height = width / 2;
 
@@ -23,6 +22,9 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
   // 'slice' fills the box and crops a little, so fullscreen never shows
   // black bars when the screen isn't exactly 2:1.
   svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  svg.setAttribute('tabindex', '0');
+  svg.setAttribute('role', 'application');
+  svg.setAttribute('aria-label', `Map of ${floats.length} Argo floats. Left and right arrow keys go from float to float, Escape closes the float.`);
   container.appendChild(svg);
 
   const projection = geoEquirectangular().fitSize([width, height], { type: 'Sphere' });
@@ -51,8 +53,6 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
   const markersByWmo = []; // one Map<wmo, {g, ring}> per tile
   const terminatorUpdaters = [];
   const trajectoryPaths = []; // one per tile: the selected float's drift track
-  const fleetPaths = []; // one per tile: all fleet dots in a single path
-  const fleetRings = []; // one per tile: the ring around a picked fleet float
   for (const offset of [-width, 0, width]) {
     const tile = document.createElementNS(NS, 'g');
     tile.setAttribute('transform', `translate(${offset},0)`);
@@ -71,30 +71,20 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
     tile.appendChild(trajectoryPath);
     trajectoryPaths.push(trajectoryPath);
 
-    // The whole fleet as small dots, under the featured floats. One path
-    // per tile keeps thousands of dots cheap to draw.
-    const fleetPath = document.createElementNS(NS, 'path');
-    fleetPath.setAttribute('class', 'oa-fleet');
-    tile.appendChild(fleetPath);
-    fleetPaths.push(fleetPath);
-    const fleetRing = document.createElementNS(NS, 'circle');
-    fleetRing.setAttribute('class', 'oa-fleet-ring');
-    fleetRing.setAttribute('r', '4');
-    fleetRing.style.display = 'none';
-    tile.appendChild(fleetRing);
-    fleetRings.push(fleetRing);
-
     const floatsGroup = document.createElementNS(NS, 'g');
     const tileMarkers = new Map();
     floats.forEach((f, i) => {
       const [x, y] = projection([f.lon, f.lat]);
-      const g = makeFloatMarker(x, y, f, bobFor(f, isLive, snapshotDate()));
-      // Entrance animation, staggered per float. Uses transform because the
-      // depth filter already controls opacity.
-      g.classList.add('oa-marker-spawn');
-      g.style.animationDelay = `${i * 12}ms`;
-      floatsGroup.appendChild(g);
-      tileMarkers.set(f.wmo, { g, x, y, ring: null });
+      const marker = makeFloatMarker(f, bobFor(f, isLive, snapshotDate()));
+      // Entrance animation, staggered per float.
+      marker.g.classList.add('oa-marker-spawn');
+      marker.g.style.animationDelay = `${i * 5}ms`;
+      // `at` holds the position and the size (see sizeMarkers); the marker
+      // inside it moves with CSS.
+      const at = document.createElementNS(NS, 'g');
+      at.append(marker.g, marker.label);
+      floatsGroup.appendChild(at);
+      tileMarkers.set(f.wmo, { ...marker, at, x, y, ring: null });
     });
     tile.appendChild(floatsGroup);
     markersByWmo.push(tileMarkers);
@@ -108,7 +98,20 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
     for (const update of terminatorUpdaters) update();
   }, 60_000);
 
-  const zoomBehavior = wireZoom(svg, world, width, height, labelEls);
+  // Dots and numbers grow slower than the map when you zoom in, so floats
+  // that are close together come apart. Numbers show once there's room.
+  function sizeMarkers(k) {
+    const scale = k ** -0.75;
+    svg.style.setProperty('--oa-text', String(scale)); // map names, in calypso.css
+    const dot = scale * (width < 700 ? 0.75 : 1);
+    for (const tile of markersByWmo) {
+      for (const m of tile.values()) m.at.setAttribute('transform', `translate(${m.x},${m.y}) scale(${dot})`);
+    }
+    svg.classList.toggle('has-numbers', width * k >= 700);
+  }
+  sizeMarkers(1);
+
+  const zoomBehavior = wireZoom(svg, world, width, height, labelEls, sizeMarkers);
   // The reset button: back to the whole world, no float selected.
   const onResetView = () => {
     select(svg).call(zoomBehavior.transform, zoomIdentity);
@@ -116,46 +119,69 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
   };
   window.addEventListener('calypso:map-reset', onResetView);
 
-  // The fleet: [wmo, lat, lon, day] rows. Featured floats already have a
-  // marker, so they're left out.
-  const featured = new Set(floats.map((f) => f.wmo));
-  let fleetXY = []; // [wmo, x, y]
-  function setFleet(rows) {
-    fleetXY = rows
-      .filter(([wmo]) => !featured.has(wmo))
-      .map(([wmo, lat, lon]) => {
-        const [x, y] = projection([lon, lat]);
-        return [wmo, x, y];
-      });
-    const d = fleetXY.map(([, x, y]) => `M${x.toFixed(1)},${y.toFixed(1)}h0`).join('');
-    for (const p of fleetPaths) p.setAttribute('d', d);
-    drawRing(selectedFloatId.peek());
-  }
-  function drawRing(wmo) {
-    const hit = fleetXY.find(([w]) => w === wmo);
-    for (const ring of fleetRings) {
-      ring.style.display = hit ? '' : 'none';
-      if (hit) { ring.setAttribute('cx', hit[1]); ring.setAttribute('cy', hit[2]); }
-    }
-  }
-
-  // A click that isn't on a featured float picks the nearest fleet dot,
-  // if there's one within a few pixels. (A drag doesn't count as a click.)
-  const onClick = (event) => {
-    if (!fleetXY.length || event.target.closest?.('.float-marker')) return;
+  // The float nearest to the pointer, if it's within reach. Easier to hit
+  // than the small dots themselves, above all with a finger.
+  function floatAt(event) {
     const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(world.getScreenCTM().inverse());
     const x = ((pt.x % width) + width) % width;
-    const k = zoomTransform(svg).k;
-    const reach = (window.matchMedia('(pointer: coarse)').matches ? 14 : 8) / k;
+    const pxPerUnit = world.getScreenCTM().a;
     let best = null;
-    let bestD = reach * reach;
-    for (const f of fleetXY) {
-      const dd = (f[1] - x) ** 2 + (f[2] - pt.y) ** 2;
-      if (dd < bestD) { bestD = dd; best = f; }
+    let bestD = (event.pointerType === 'touch' || window.matchMedia('(pointer: coarse)').matches ? 24 : 14) / pxPerUnit;
+    for (const [wmo, m] of markersByWmo[1]) {
+      const dx = Math.abs(m.x - x);
+      const d = Math.hypot(Math.min(dx, width - dx), m.y - pt.y);
+      if (d < bestD) { bestD = d; best = wmo; }
     }
-    if (best) onFleetPick?.(best[0]);
+    return best;
+  }
+  // (A drag doesn't count as a click.)
+  const onClick = (event) => {
+    const wmo = floatAt(event);
+    if (wmo) selectedFloatId.value = selectedFloatId.value === wmo ? null : wmo;
+  };
+  const onMove = (event) => {
+    if (event.pointerType === 'touch') return;
+    hoveredFloatId.value = event.buttons ? null : floatAt(event);
+    svg.style.cursor = hoveredFloatId.value ? 'pointer' : '';
+  };
+  const onLeave = () => { hoveredFloatId.value = null; };
+  // Arrow keys go through the floats from west to east.
+  const eastward = [...floats].sort((a, b) => a.lon - b.lon);
+  const onKey = (event) => {
+    if (event.key === 'Escape') { selectedFloatId.value = null; return; }
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const i = eastward.findIndex((f) => f.wmo === selectedFloatId.value);
+    const next = eastward[i < 0 ? 0 : (i + step + eastward.length) % eastward.length];
+    selectedFloatId.value = next.wmo;
+    if (zoomTransform(svg).k > 1) select(svg).call(zoomBehavior.translateTo, ...projection([next.lon, next.lat]));
   };
   svg.addEventListener('click', onClick);
+  // The focus ring is for the keyboard only.
+  svg.addEventListener('pointerdown', () => svg.classList.add('by-pointer'));
+  svg.addEventListener('keydown', () => svg.classList.remove('by-pointer'));
+  svg.addEventListener('pointermove', onMove);
+  svg.addEventListener('pointerleave', onLeave);
+  svg.addEventListener('keydown', onKey);
+
+  // Every dot's colour and number: the temperature that float measured at
+  // the depth picked under the map.
+  const stopDepth = effect(() => {
+    const depth = mapDepth.value;
+    for (const f of floats) {
+      const t = valueAt(f.depthProfile, 'temperatureC', depth);
+      for (const tile of markersByWmo) {
+        const m = tile.get(f.wmo);
+        m.dot.setAttribute('fill', tempColor(t));
+        m.label.textContent = `${t.toFixed(1).replace('-', '−')}°`;
+      }
+    }
+  });
+  const stopHover = effect(() => {
+    const wmo = hoveredFloatId.value;
+    for (const tile of markersByWmo) for (const [id, m] of tile) m.at.classList.toggle('is-hovered', id === wmo);
+  });
 
   // Runs when the selected float changes. Returns a disposer so a remount
   // can clean up first.
@@ -176,8 +202,6 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
       trajPath.style.opacity = trajD ? '0.5' : '0';
     }
 
-    drawRing(selected);
-
     for (const f of floats) {
       for (const tileMarkers of markersByWmo) {
         const entry = tileMarkers.get(f.wmo);
@@ -186,7 +210,7 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
         if (shouldRing && !entry.ring) {
           entry.ring = true;
           entry.g.classList.add('is-selected');
-          splash(entry.g, entry.x, entry.y);
+          splash(entry.g, 0, 0);
         } else if (!shouldRing && entry.ring) {
           entry.ring = null;
           entry.g.classList.remove('is-selected');
@@ -197,12 +221,13 @@ export async function createMap(container, floats, { onFleetPick } = {}) {
 
   return {
     svg,
-    setFleet,
     dispose: () => {
       dispose();
+      stopDepth();
+      stopHover();
+      hoveredFloatId.value = null;
       clearInterval(terminatorTimer);
       window.removeEventListener('calypso:map-reset', onResetView);
-      svg.removeEventListener('click', onClick);
     },
   };
 }
@@ -215,6 +240,7 @@ function drawLand(tile, path, land) {
     p.setAttribute('fill', theme.paper);
     p.setAttribute('stroke', theme.ink);
     p.setAttribute('stroke-width', '0.6');
+    p.setAttribute('vector-effect', 'non-scaling-stroke');
     g.appendChild(p);
   }
   tile.appendChild(g);
@@ -231,6 +257,7 @@ function drawGeographicLines(tile, path, lines, offset) {
     p.setAttribute('fill', 'none');
     p.setAttribute('stroke', theme.ink);
     p.setAttribute('stroke-width', '0.6');
+    p.setAttribute('vector-effect', 'non-scaling-stroke');
     p.setAttribute('stroke-dasharray', '1 3');
     g.appendChild(p);
 
@@ -248,7 +275,7 @@ function drawGeographicLines(tile, path, lines, offset) {
     // No label on the Date Line: it zigzags around islands.
     if (feature.geometry.type === 'MultiLineString') return;
     const text = document.createElementNS(NS, 'text');
-    text.setAttribute('font-size', '8');
+    text.setAttribute('class', 'oa-line-name');
     text.setAttribute('font-family', 'inherit');
     text.setAttribute('letter-spacing', '0.04em');
     text.setAttribute('fill', theme.ink);
@@ -295,7 +322,7 @@ function drawMarineLabels(tile, projection, marine) {
     text.setAttribute('x', x);
     text.setAttribute('y', y);
     text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('font-size', '10');
+    text.setAttribute('class', 'oa-sea-name');
     text.setAttribute('font-family', 'system-ui, sans-serif');
     text.setAttribute('font-style', 'italic');
     text.setAttribute('fill', theme.ink);
@@ -311,7 +338,7 @@ function drawMarineLabels(tile, projection, marine) {
 // Wheel, drag and pinch zoom. Panning wraps sideways: past one tile
 // width it snaps back by exactly one tile, which you can't see because
 // the tiles are identical. No vertical wrap; the poles are the edges.
-function wireZoom(svg, world, width, height, labelEls) {
+function wireZoom(svg, world, width, height, labelEls, onScale) {
   const behavior = zoom()
     .scaleExtent([1, 8])
     .translateExtent([[-Infinity, 0], [Infinity, height]])
@@ -329,13 +356,14 @@ function wireZoom(svg, world, width, height, labelEls) {
         return;
       }
       world.setAttribute('transform', `translate(${x},${y}) scale(${k})`);
+      onScale(k);
 
       const showMinor = k > 2.5 ? '0.6' : '0';
       for (const el of labelEls) {
         if (el.dataset.scalerank === '1') el.style.opacity = showMinor;
       }
     });
-  select(svg).call(behavior);
+  select(svg).call(behavior).on('dblclick.zoom', null); // two quick clicks pick floats, not zoom
 
   // Sideways swipes pan through the zoom behavior, so the limits and
   // the wrap still apply.
@@ -348,29 +376,19 @@ function wireZoom(svg, world, width, height, labelEls) {
   return behavior;
 }
 
-function makeFloatMarker(x, y, f, life) {
+// One float: a dot that bobs, and its temperature underneath. Drawn around
+// 0,0; createMap puts it in place.
+function makeFloatMarker(f, life) {
   const g = document.createElementNS(NS, 'g');
   g.setAttribute('class', 'float-marker');
-  g.style.cursor = 'pointer';
 
-  // A bigger invisible circle so the 8 px dot is easy to tap.
-  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-  const hit = document.createElementNS(NS, 'circle');
-  hit.setAttribute('class', 'oa-float-hit');
-  hit.setAttribute('cx', x);
-  hit.setAttribute('cy', y);
-  hit.setAttribute('r', coarse ? 16 : 9);
-  g.appendChild(hit);
-
-  // The body takes hover and press; the dot inside bobs (site/floatLife.js).
+  // The body dips when the float is picked; the dot inside bobs
+  // (site/floatLife.js).
   const body = document.createElementNS(NS, 'g');
   body.setAttribute('class', 'oa-float-body');
   const dot = document.createElementNS(NS, 'circle');
   dot.setAttribute('class', 'oa-float-dot');
-  dot.setAttribute('cx', x);
-  dot.setAttribute('cy', y);
   dot.setAttribute('r', 4);
-  dot.setAttribute('fill', tempColor(f.surfaceTempC));
   dot.setAttribute('stroke', theme.ink);
   dot.setAttribute('stroke-width', '1');
   dot.style.setProperty('--oa-bob-dur', `${life.dur}s`);
@@ -379,18 +397,9 @@ function makeFloatMarker(x, y, f, life) {
   body.appendChild(dot);
   g.appendChild(body);
 
-  // Selection goes in the shared store so the float log reacts too. The
-  // ring is added by the effect in createMap.
-  g.addEventListener('click', () => {
-    const wasSelected = selectedFloatId.value === f.wmo;
-    selectedFloatId.value = wasSelected ? null : f.wmo;
-  });
-
-  const title = document.createElementNS(NS, 'title');
-  title.textContent = `Float ${f.wmo} \u2014 ${f.surfaceTempC}\u00b0C at surface${life.status ? `, ${life.status}` : ''}`;
-  g.appendChild(title);
-
-  return g;
+  const label = document.createElementNS(NS, 'text');
+  label.setAttribute('class', 'oa-float-number');
+  label.setAttribute('y', '14');
+  label.setAttribute('text-anchor', 'middle');
+  return { g, dot, label };
 }
-
-// A slightly wobbly hand-drawn circle for the selected float.

@@ -61,7 +61,7 @@ function callout(o) {
   const top = o.y + o.h / 2 - ((o.lines.length - 1) * lh) / 2 + 11;
   const cx = o.c === 'tl' ? o.x : o.x + o.w;
   return `
-    <g class="oa-f1-callout" data-step="${o.n}">
+    <g class="oa-f1-callout" data-step="${o.n}" role="button" tabindex="0" aria-label="Step ${o.n}: ${o.lines.join(' ')}">
       <rect x="${o.x + 5}" y="${o.y + 5}" width="${o.w}" height="${o.h}" rx="9" fill="${C.shadow}" opacity="0.55" />
       <rect class="oa-f1-box" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="9" fill="#fff" stroke="${C.boxEdge}" stroke-width="2" />
       ${o.lines.map((t, i) => `<text x="${o.x + o.w / 2}" y="${top + i * lh}" text-anchor="middle" class="oa-f1-label">${t}</text>`).join('')}
@@ -142,7 +142,7 @@ export function wireCycleAnim(host) {
     .join('');
 
   host.innerHTML = `
-    <svg class="oa-f1" viewBox="0 0 ${W} ${H}" role="img"
+    <svg class="oa-f1" viewBox="0 0 ${W} ${H}" role="group"
       aria-label="The Argo float cycle: deployment, descent to 1,000 metres, drifting about nine days, descent to 2,000 metres, ascent while measuring temperature and salinity, data transmission by satellite, and the start of the next cycle. The profile panel shows typical temperature and salinity curves drawing in as the float rises.">
       <defs>
         <linearGradient id="oa-f1-sea" x1="0" y1="0" x2="0" y2="1">
@@ -394,6 +394,19 @@ export function wireCycleAnim(host) {
   // rather than on top of the drawing.
   const caption = host.closest('figure')?.querySelector('figcaption');
   if (caption) caption.prepend(toggle); else host.appendChild(toggle);
+
+  // Each numbered step is a button: it takes the float to that step.
+  const jump = (e) => {
+    const step = Number(e.target.closest?.('.oa-f1-callout')?.dataset.step);
+    if (!step || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    const ph = PH[step - 1];
+    // Paused, show the middle of the step; playing, start it from the top.
+    pos = userPaused ? (ph.from + ph.to) / 2 : ph.from;
+    draw(pos);
+  };
+  svg.addEventListener('click', jump);
+  svg.addEventListener('keydown', jump);
 
   const io = visible ? null : new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); });
   io?.observe(svg);

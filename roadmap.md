@@ -33,7 +33,7 @@
 - [ ] Final checks before GitHub push (desktop, phone, listen, full screen)
 - [x] In Lovable: remove the public read policy on community_questions
 - [ ] Tag a GitHub release and archive it on Zenodo (free DOI to cite in the paper)
-- [ ] Grounding evaluation: ~100 questions over the 20 floats, with vs without float data, score numbers against the dataset
+- [ ] Grounding evaluation: ~100 questions over the floats, with vs without float data, score numbers against the dataset
 - [ ] Updated report (authors, Lovable hosting + Lovable AI, weekly data refresh, removed tour/sound, new figures)
 - [x] Research paper (final IEEE PDF in public/)
 - [x] Data fingerprint shown as a short 8-character check code (plain words, full SHA-256 on hover)
@@ -52,3 +52,7 @@
 - [x] Float log charts: temperature and salinity against pressure, plain default style, fishualize blue tang palette
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)
+- [x] Five pages in one app instead of one long scroll; the map keeps its place
+- [x] 100 floats, every one with a complete profile, a drift track and its temperature on the map; the small dots are gone
+- [x] Depth slider: the temperature of all 100 floats at any depth down to 1,900 m
+- [x] Ten-day loop: click a step to go to it

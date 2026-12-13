@@ -2,11 +2,10 @@
 # these files from GitHub, so new data is live within minutes, with no
 # republishing in Lovable.
 #
-#   src/calypso/data/argo_sample.json  the 20 featured floats (pipeline/)
-#   public/data/fleet.json             the fleet dots: one float with good
-#                                      readings per 10-degree square (scripts/)
+#   src/calypso/data/argo_sample.json  the 100 floats on the map, picked by
+#                                      scripts/build-floats.ts
 #
-# If a step fails, yesterday's file is kept. Nothing is committed unless
+# If that step fails, yesterday's file is kept. Nothing is committed unless
 # the tests and the build pass. Lovable builds from lovable-sync, so the
 # job commits there and then brings main to the same commit.
 # Run it by hand: Actions > Daily data > Run workflow.
@@ -45,29 +44,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
 
-      - name: Featured floats
-        id: featured
-        continue-on-error: true
-        working-directory: pipeline
+      # Writes nothing unless it has 100 complete floats; a failure here
+      # stops the job (red X and an email) and the site keeps yesterday's data.
+      - name: 100 floats
         run: |
-          python build_dataset.py --source auto --no-fallback
-          python fingerprint.py
-          count=$(jq '.floats | length' ../src/calypso/data/argo_sample.json)
-          if [ "$count" -lt 15 ]; then echo "::warning::Only $count floats came back."; exit 1; fi
-          python make_figures.py
-
-      - name: Keep yesterday's featured floats
-        if: steps.featured.outcome != 'success'
-        run: git checkout -- src/calypso/data/argo_sample.json public/figures
-
-      - name: Fleet
-        id: fleet
-        continue-on-error: true
-        run: bun scripts/build-fleet.ts
-
-      - name: Keep yesterday's fleet
-        if: steps.fleet.outcome != 'success'
-        run: git checkout -- public/data/fleet.json
+          bun scripts/build-floats.ts
+          python pipeline/fingerprint.py --stamp
+          python pipeline/fingerprint.py
+          python pipeline/make_figures.py
 
       - name: Test and build
         run: |
@@ -77,7 +61,7 @@ jobs:
 
       - name: Commit
         run: |
-          git add src/calypso/data/argo_sample.json public/data/fleet.json public/figures
+          git add src/calypso/data/argo_sample.json public/figures
           if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -90,8 +74,3 @@ jobs:
           else
             echo "::warning::main has commits lovable-sync doesn't; main was left alone."
           fi
-
-      # Red X in Actions (and an email) only if no new data came at all.
-      - name: Both data steps failed
-        if: steps.featured.outcome != 'success' && steps.fleet.outcome != 'success'
-        run: exit 1
