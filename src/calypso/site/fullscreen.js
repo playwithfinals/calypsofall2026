@@ -6,9 +6,9 @@ export function wireFullscreen() {
   const target = document.querySelector('.oa-map-window');
   if (!btn || !target || !screenfull.isEnabled) return;
 
-  btn.addEventListener('click', () => {
-    screenfull.toggle(target);
-  });
+  const onClick = () => screenfull.toggle(target);
+  btn.addEventListener('click', onClick);
+  return () => btn.removeEventListener('click', onClick);
 }
 
 // Tells boot.js when fullscreen changes so the map can rebuild at the

@@ -185,6 +185,9 @@ function CalypsoPage() {
               <img
                 src="/images/calypso.jpg"
                 alt="Kalipso, Bogini pieknowlosa, a portrait of Calypso by Jan Styka"
+                width={531}
+                height={635}
+                fetchPriority="high"
               />
             </a>
             <figcaption>
@@ -297,6 +300,8 @@ function CalypsoPage() {
               src="/images/argo_env_impact.png"
               alt="Infographic on the environmental impacts of Argo floats, from manufacturing and deployment to the end of a float's life on the seafloor"
               loading="lazy"
+              width={1920}
+              height={1408}
             />
             <figcaption>
               The other side: what a float costs the ocean, from the factory to the seafloor.

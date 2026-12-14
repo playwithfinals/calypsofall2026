@@ -103,7 +103,7 @@ python pipeline/make_figures.py             # redraws Figs. 2-4 in public/figure
 | `public/figures/` | Figs. 2-4, drawn by `pipeline/make_figures.py` (matplotlib + GSW/TEOS-10) |
 | `src/calypso/__tests__/` | Tests, including security checks on the AI endpoint |
 
-**Model used** (for reproducibility): "Ask this float" uses `openai/gpt-6-astra` through
+**Model used** (for reproducibility): "Ask this float" uses `anthropic/claude-haiku-5-5` through
 Lovable's AI gateway (set in `src/calypso/ask/askFloat.server.ts`).
 
 ---

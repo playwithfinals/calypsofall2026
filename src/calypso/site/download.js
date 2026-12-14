@@ -49,6 +49,8 @@ export function wireDownload() {
       float = f;
       turn++;
       lock(false);
+      const full = document.fullscreenElement || document.webkitFullscreenElement;
+      (full || document.body).appendChild(box);
       box.querySelector('h2').textContent = `Download float ${f.wmo}`;
       box.querySelector('.oa-save-lab a').href = `https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/${f.wmo}_prof.nc`;
       fillYears(years, f);

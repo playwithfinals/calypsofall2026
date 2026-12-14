@@ -205,6 +205,7 @@ code {
   width: 100%;
   max-width: 960px;
   aspect-ratio: 2 / 1;
+  background: var(--oa-water);
   border: 1px solid var(--oa-ink);
   border-radius: 10px;
   overflow: hidden;
@@ -220,10 +221,22 @@ code {
 }
 
 #map {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  background: var(--oa-water);
   overflow: hidden;
+}
+
+/* Bleed one pixel into the clipped frame so subpixel edges cannot expose
+   the ocean background beneath Antarctica or around the rounded corners. */
+#map > svg {
+  display: block;
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
 }
 
 /* Overlay on top of the map for controls. Not

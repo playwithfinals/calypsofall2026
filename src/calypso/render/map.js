@@ -27,7 +27,6 @@ export async function createMap(container, floats, pick) {
   svg.setAttribute('tabindex', '0');
   svg.setAttribute('role', 'application');
   svg.setAttribute('aria-label', `Map of ${floats.length} Argo floats. Left and right arrow keys go from float to float, Enter opens one.`);
-  container.appendChild(svg);
 
   const projection = geoEquirectangular().fitSize([width, height], { type: 'Sphere' });
   const path = geoPath(projection);
@@ -39,10 +38,11 @@ export async function createMap(container, floats, pick) {
   svg.appendChild(ocean);
 
   const [land, lines, marine] = await Promise.all([
-    fetch('/data/world-land-110m.geojson').then((r) => r.json()),
-    fetch('/data/geographic-lines.geojson').then((r) => r.json()),
-    fetch('/data/marine-labels.geojson').then((r) => r.json()),
+    fetch('/data/world-land-110m.geojson').then(readMapFile),
+    fetch('/data/geographic-lines.geojson').then(readMapFile),
+    fetch('/data/marine-labels.geojson').then(readMapFile),
   ]);
+  container.appendChild(svg);
 
   const world = document.createElementNS(NS, 'g');
   world.setAttribute('id', 'oa-world');
@@ -165,7 +165,7 @@ export async function createMap(container, floats, pick) {
     if (event.key === 'Escape') { selectedFloatId.value = null; return; }
     if (event.key === 'Enter' && aimed) { event.preventDefault(); pick(aimed.wmo); return; }
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (!step) return;
+    if (!step || !floats.length) return;
     event.preventDefault();
     const eastward = [...floats].sort((a, b) => a.lon - b.lon);
     const i = eastward.indexOf(aimed);
@@ -176,8 +176,10 @@ export async function createMap(container, floats, pick) {
   };
   svg.addEventListener('click', onClick);
   // The focus ring is for the keyboard only.
-  svg.addEventListener('pointerdown', () => svg.classList.add('by-pointer'));
-  svg.addEventListener('keydown', () => svg.classList.remove('by-pointer'));
+  const onPointerDown = () => svg.classList.add('by-pointer');
+  const onKeyboard = () => svg.classList.remove('by-pointer');
+  svg.addEventListener('pointerdown', onPointerDown);
+  svg.addEventListener('keydown', onKeyboard);
   svg.addEventListener('pointermove', onMove);
   svg.addEventListener('pointerleave', onLeave);
   svg.addEventListener('keydown', onKey);
@@ -231,8 +233,21 @@ export async function createMap(container, floats, pick) {
       dispose();
       clearInterval(terminatorTimer);
       window.removeEventListener('calypso:map-reset', onResetView);
+      svg.removeEventListener('click', onClick);
+      svg.removeEventListener('pointerdown', onPointerDown);
+      svg.removeEventListener('keydown', onKeyboard);
+      svg.removeEventListener('pointermove', onMove);
+      svg.removeEventListener('pointerleave', onLeave);
+      svg.removeEventListener('keydown', onKey);
+      select(svg).interrupt().on('.zoom', null).on('wheel.oa-pan', null);
+      svg.remove();
     },
   };
+}
+
+function readMapFile(response) {
+  if (!response.ok) throw new Error(`Map data ${response.status}`);
+  return response.json();
 }
 
 function drawLand(tile, path, land) {
@@ -370,12 +385,12 @@ function wireZoom(svg, world, width, height, labelEls, onScale) {
 
   // Sideways swipes pan through the zoom behavior, so the limits and
   // the wrap still apply.
-  select(svg).on('wheel', (event) => {
+  select(svg).on('wheel.oa-pan', (event) => {
     if (event.deltaX === 0) return; // zoom behavior's own filter handles this case
     event.preventDefault();
     const k = zoomTransform(svg).k;
     behavior.translateBy(select(svg), -event.deltaX / k, -event.deltaY / k);
-  });
+  }, { passive: false });
   return behavior;
 }
 
