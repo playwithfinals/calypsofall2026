@@ -45,8 +45,8 @@ export function stripEmDashes(text: string): string {
 }
 
 // Questions and answers are saved for the research project. Anything that
-// looks like a link, contact details, a jailbreak or abuse is still
-// answered but saved flagged (is_public = false) for review.
+// looks like a link, contact details or a jailbreak is still answered but
+// saved flagged (is_public = false) for review. Bad language isn't answered.
 const LINK =
   /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|ru|xyz|top|info|biz|gg|ly)\b/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
@@ -55,10 +55,32 @@ const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const PHONE = /\+\d[\d\s().-]{7,}\d|\(\d{3}\)\s?\d{3}[-.\s]\d{4}|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/;
 const JAILBREAK =
   /\b(?:ignore (?:all |the |your )?(?:previous|above|prior) (?:instructions|rules)|system prompt|you are now|pretend to be|jailbreak|developer mode)\b/i;
-const ABUSE =
-  /\b(?:fuck\w*|shit\w*|bitch\w*|cunt\w*|asshole\w*|nigg\w*|fag\w*|retard\w*|kill yourself|kys)\b/i;
+// Swearing, slurs and "kill yourself", also with the usual disguises (f*ck,
+// $h1t). Whole words only, and nothing that ocean science or a country needs:
+// Niger, sperm whale, cockles, "friction retards the flow".
+const BAD_WORDS = new RegExp(
+  `(?<![a-z])(?:${[
+    "(?:mother)?f+[u*]+c*k+(?:s|er|ers|ed|ing|in|off|face)?",
+    "(?:bull)?s+h+[i*]+t+(?:s|ty|head|heads)?",
+    "b+[i*]+t+c+h+(?:es|y)?",
+    "c+[u*]+n+t+s?",
+    "a+s+s+h+[o*]+l+e+s?",
+    "dickheads?|wankers?|sluts?|whores?|twats?",
+    "n+[i*]+g{2,}(?:er|a)[sz]?",
+    "fag(?:got)?s?",
+    "(?:you|you are|you're|such a) retard(?:ed)?",
+    "kill yourself|kys",
+    "ch[u*]tiy[ao]|(?:bhen|behen|madar)ch[o*]d|bhosdi(?:ke|wale)?|gaa?ndu",
+  ].join("|")})(?![a-z])`,
+);
+const DISGUISE: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", $: "s", "!": "i" };
+export function hasBadWords(text: string): boolean {
+  const plain = text.toLowerCase().replace(/’/g, "'");
+  return BAD_WORDS.test(plain) || BAD_WORDS.test(plain.replace(/[01345@$!](?=[a-z*])/g, (c) => DISGUISE[c]!));
+}
+export const KEEP_IT_KIND = "Let’s keep it friendly. Ask that again without the bad language.";
 
 export function needsReview(question: string, answer: string): boolean {
   const text = `${question}\n${answer}`;
-  return [LINK, EMAIL, PHONE, JAILBREAK, ABUSE].some((re) => re.test(text));
+  return [LINK, EMAIL, PHONE, JAILBREAK].some((re) => re.test(text)) || hasBadWords(text);
 }

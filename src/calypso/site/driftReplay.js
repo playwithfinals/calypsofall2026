@@ -1,3 +1,5 @@
+import { PLAY_ICONS } from './playIcons.js';
+import { dayText } from './times.js';
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 
@@ -46,8 +48,7 @@ function unwrap(points) {
   return out;
 }
 
-const fmtDay = (t) => new Date(String(t).slice(0, 10) + 'T00:00:00Z')
-  .toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const fmtDay = (t) => dayText(t, false);
 const fmtLat = (v) => `${Math.abs(v).toFixed(Math.abs(v) % 1 ? 1 : 0)}°${v >= 0 ? 'N' : 'S'}`;
 const normLon = (v) => ((v + 540) % 360) - 180;
 const fmtLon = (v) => { const n = normLon(v); return `${Math.abs(n).toFixed(Math.abs(n) % 1 ? 1 : 0)}°${n >= 0 ? 'E' : 'W'}`; };
@@ -196,13 +197,8 @@ export function wireDriftReplay(host, floats) {
     const range = box.querySelector('.oa-drift-range');
     const play = box.querySelector('.oa-drift-play');
     // The same small square button as the cycle figure: play, pause, play again.
-    const ICONS = {
-      play: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5,2 L10,6 L3.5,10 Z" /></svg>',
-      pause: '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2" width="2.4" height="8" rx="0.6" /><rect x="7.1" y="2" width="2.4" height="8" rx="0.6" /></svg>',
-      replay: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6,2.2 A3.8,3.8 0 1 1 2.4,7.2" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M6,0.4 L8.2,2.2 L6,4 Z" /></svg>',
-    };
     const LABELS = { play: 'Play the drift replay', pause: 'Pause', replay: 'Play the drift replay again' };
-    const setPlay = (state) => { play.innerHTML = ICONS[state]; play.setAttribute('aria-label', LABELS[state]); play.title = LABELS[state]; };
+    const setPlay = (state) => { play.innerHTML = PLAY_ICONS[state]; play.setAttribute('aria-label', LABELS[state]); play.title = LABELS[state]; };
     setPlay('play');
     const segEls = [...box.querySelectorAll('.oa-dr-seg')];
     const fixEls = [...box.querySelectorAll('.oa-dr-fix')];
@@ -216,11 +212,11 @@ export function wireDriftReplay(host, floats) {
       fixEls.forEach((c) => c.classList.toggle('is-later', Number(c.dataset.i) > i));
       const days = Math.round((Date.parse(r.time) - t0) / 86400000);
       const net = haversineKm(pts[0], pts[i]);
-      out('date').textContent = fmtDay(r.time) + ', ' + String(r.time).slice(0, 4);
+      out('date').textContent = dayText(r.time);
       out('pos').textContent = `${fmtLat(r.lat)}, ${fmtLon(r.lon)}`;
       out('km').textContent = `${Math.round(cum[i]).toLocaleString('en-US')} km`;
-      out('net').textContent = i ? `${Math.round(net).toLocaleString('en-US')} km ${heading(pts[0], pts[i])}` : '—';
-      out('pace').textContent = days ? `${(cum[i] / days).toFixed(1)} km/day` : '—';
+      out('net').textContent = i ? `${Math.round(net).toLocaleString('en-US')} km ${heading(pts[0], pts[i])}` : '0 km';
+      out('pace').textContent = days ? `${(cum[i] / days).toFixed(1)} km/day` : 'none yet';
       out('days').textContent = String(days);
       out('count').textContent = `${i + 1} / ${pts.length}`;
       range.value = String(i);

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { needsReview, validateAskInput } from "../ask/askValidation";
+import { hasBadWords, needsReview, validateAskInput } from "../ask/askValidation";
 import { allowRequest, askLimitError, clientKey, resetRateLimits } from "../ask/rateLimit.server";
 import { buildAskMessages } from "../ask/askFloat.server";
 import { loadArgoFloats } from "../data/index.js";
@@ -25,7 +25,7 @@ describe("ask prompt can't be steered from the browser", () => {
     })!;
     const text = JSON.stringify(buildAskMessages(float, input));
     expect(text).not.toContain("FAKE");
-    expect(text).toContain(`Float ${float.wmo} last surfaced on`);
+    expect(text).toContain(`Float ${float.wmo} last came up`);
   });
 
   it("never lets browser history pose as the model's own reply", () => {
@@ -67,6 +67,27 @@ describe("saved question moderation", () => {
         "Float 1902649 surfaced on 2026-11-16 at 21.19, -151.97. It read 25.556 C at the top and 1998.2 dbar at the bottom; 34.66 psu.",
       ),
     ).toBe(false);
+  });
+});
+
+describe("bad language", () => {
+  it("is stopped, also when disguised", () => {
+    for (const q of ["this is shit", "what the F*CK", "$h1t float", "fuuuck you", "bullshit data", "you retard", "kys", "chutiya"])
+      expect(hasBadWords(q), q).toBe(true);
+  });
+
+  it("never stops an ordinary question", () => {
+    for (const q of [
+      "Is it near Niger or Nigeria?",
+      "Do sperm whales and cockles live here?",
+      "Does friction retard the flow, and what is fluid retardation?",
+      "Why did it shift 5 hits later, at 1000 dbar?",
+      "Is the Scunthorpe class assessment niggling?",
+      "How did the water mass change in the Bight of Benin?",
+      "Is it true!? It is 4.5 C at 1,900 dbar!",
+      "I feel like killing time, how deep is it?",
+    ])
+      expect(hasBadWords(q), q).toBe(false);
   });
 });
 

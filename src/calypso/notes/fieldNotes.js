@@ -12,33 +12,26 @@ const TEMP_BANDS = [
 ];
 
 const DEPTH_BANDS = [
-  { max: 200, word: 'a shallow dive, barely past the surface layer' },
-  { max: 800, word: 'a solid mid-water dive' },
-  { max: 1500, word: 'a deep dive' },
-  { max: 2200, word: 'about as deep as a standard float is built to go' },
+  { max: 200, word: 'stayed close to the surface' },
+  { max: 800, word: 'went down to the middle depths' },
+  { max: 1500, word: 'went deep' },
+  { max: 2200, word: 'went about as deep as a standard float is built to go' },
   // Deep Argo floats go down to 4,000 or 6,000 m.
-  { max: Infinity, word: 'far below the 2,000 a standard float reaches. This is a Deep Argo float' },
+  { max: Infinity, word: 'went far deeper than a standard float can. It is a Deep Argo float' },
 ];
 
 function bandFor(bands, value) {
   return bands.find((b) => value <= b.max).word;
 }
 
-// The timestamp is the float's last surfacing, so that's all the note
-// claims. Read in UTC so the date doesn't shift with time zone.
-function surfacedOn(time) {
-  const d = new Date(String(time).slice(0, 10) + 'T00:00:00Z');
-  if (Number.isNaN(d.getTime())) return String(time).slice(0, 10);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-}
+// "the Coral Sea", but "Hudson Bay".
+const inSea = (name) => `in ${/ Bay$/.test(name) ? '' : 'the '}${name}`;
 
+// Where it last came up, how warm the water was and how far down it went, in
+// words: the exact numbers stand beside it. The sea's name may come later.
 export function generateFieldNote(float) {
-  const tempWord = bandFor(TEMP_BANDS, float.surfaceTempC);
-  const depthWord = bandFor(DEPTH_BANDS, float.maxDepthDbar);
-  const temp = Number(float.surfaceTempC).toFixed(1);
-  const depth = Math.round(float.maxDepthDbar).toLocaleString('en-US');
-
-  return `Float ${float.wmo} last surfaced on ${surfacedOn(float.time)}. ` +
-    `Its surface reading came back ${tempWord}, at ${temp}\u00b0C. ` +
-    `On that dive it reached ${depth} dbar, ${depthWord}.`;
+  const sea = float.seas?.[0];
+  return `Float ${float.wmo} last came up ${sea ? inSea(sea) : 'at sea'}. ` +
+    `The water at the surface was ${bandFor(TEMP_BANDS, float.surfaceTempC)}. ` +
+    `On that dive it ${bandFor(DEPTH_BANDS, float.maxDepthDbar)}.`;
 }

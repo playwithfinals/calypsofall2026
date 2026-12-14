@@ -9,4 +9,5 @@ export function generateFieldNote(float: {
   time: string;
   surfaceTempC: number;
   maxDepthDbar: number;
+  seas?: string[] | null;
 }): string;

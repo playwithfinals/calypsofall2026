@@ -35,6 +35,8 @@ export const Route = createFileRoute("/files/$name")({
               "content-type": TYPES[type],
               "content-disposition": `attachment; filename="calypso-${params.name}"`,
               "cache-control": "no-store",
+              // The browser counts too, so half a file is never saved (site/save.js).
+              "x-file-size": String(file.length),
             },
           });
         } catch {

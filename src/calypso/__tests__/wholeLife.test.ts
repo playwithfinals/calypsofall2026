@@ -6,8 +6,6 @@ import { mixedLayer, median, thin, waterAt } from "../ask/wholeLife.server";
 import { spoken } from "../site/listen.js";
 import { validateFloat } from "../ask/wholeLife.functions";
 import { atDepths, contour, lifeCharts, simplify, ticks, toSvg } from "../site/charts.js";
-// @ts-expect-error plain JS module
-import { flowAt, streamlines } from "../render/currents.js";
 
 describe("density", () => {
   // [longitude, latitude, salinity, temperature, pressure, density], the last
@@ -109,29 +107,8 @@ describe("graphs", () => {
     };
     const all = lifeCharts(life);
     expect(all).toHaveLength(7);
-    expect(all[0]!.caption).toContain("1 of 9 readings is off this scale (lowest 30)");
+    expect(all.at(-1)!.caption).toContain("1 of 9 readings is off this scale (lowest 30)");
     expect(all.map((d) => toSvg(d)).join("")).not.toMatch(/NaN|undefined|Infinity/);
-  });
-});
-
-describe("currents", () => {
-  const field = {
-    lat0: -80,
-    lon0: -180,
-    step: 2, // prettier-ignore
-    u: Array.from({ length: 81 }, (_, j) =>
-      Array.from({ length: 180 }, (_, i) => (i < 20 && j > 30 ? null : 50)),
-    ),
-    v: Array.from({ length: 81 }, () => new Array(180).fill(0)),
-  };
-  it("is blank beside a missing value", () => {
-    expect(flowAt(field, -170, 0)).toBeNull();
-    expect(flowAt(field, 11, 0)).toEqual([50, 0]);
-  });
-  it("draws an eastward flow as eastward lines", () => {
-    const lines = streamlines(field) as number[][][];
-    expect(lines.length).toBeGreaterThan(10);
-    for (const l of lines) expect(l.at(-1)![0]!).toBeGreaterThan(l[0]![0]!);
   });
 });
 

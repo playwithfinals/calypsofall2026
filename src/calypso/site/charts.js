@@ -1,31 +1,42 @@
-// The seven graphs of a float's whole life: temperature against salinity,
-// then each of temperature, salinity and density as a section (depth down,
-// time across) and as every dive on top of the others. Same graphs as Euro-Argo's fleet
-// monitoring site, from the same files, but in colour scales that don't
-// invent edges (cmocean: Thyng et al. 2016, Oceanography 29(3)).
+import { pngUrl } from './png.js';
+
+// The seven graphs of a float's whole life: each of temperature, salinity and
+// density as a section (depth down, time across) and as every dive on top of
+// the others, then temperature against salinity. Same graphs as Euro-Argo's
+// fleet monitoring site, from the same files, but in ColorBrewer's scales
+// (Brewer & Harrower, colorbrewer2.org) instead of a rainbow, which invents
+// edges and can't be read by the colour-blind.
 //
 // A drawing is { title, caption, w, h, items } in plain shapes, so toSvg()
 // here and toPdf() in pdf.js put the same picture on the page and on paper.
-// Items: { lines: [[x, y, x, y, …]], fill?, stroke?, width?, box? } and
-// { text, x, y, size, anchor?, turn? }. `box` cuts the lines off at the axes.
+// Items: { lines: [[x, y, x, y, …]], fill?, stroke?, width?, box? },
+// { text, x, y, size, anchor?, turn? } and { image, at: [x0, y0, x1, y1] }
+// (see png.js). `box` cuts the lines off at the axes.
 
 const INK = '#143f42';
-// cmocean's thermal, haline and dense; for the dives its deep, without the
-// palest part, which can't be seen on white.
 const SCALES = {
-  t: ['#042333', '#082e54', '#19337c', '#39339e', '#563b9c', '#6d4694', '#83508f', '#995889', '#b15f82', '#c96775', '#df7064', '#f07f50', '#f99341', '#fcac3c', '#f9c641', '#f2e14d', '#e8fa5b'],
-  s: ['#2a186c', '#2e1d93', '#2034a2', '#0f4a98', '#0f5b90', '#1c6a8c', '#297789', '#338588', '#3c9387', '#44a284', '#50b07e', '#61bf74', '#7acb67', '#9ed65c', '#c4dd65', '#e3e67e', '#fdef9a'],
-  d: ['#e6f1f1', '#cbe4e8', '#b1d6e3', '#9ac8e2', '#86b9e3', '#79a9e4', '#7397e4', '#7584df', '#7871d5', '#795ec5', '#784db2', '#753c9c', '#6e2d84', '#65216a', '#591750', '#481237', '#360e24'],
-  dive: ['#66c2a4', '#58b3a4', '#50a4a2', '#4a959f', '#45869c', '#417799', '#3e6896', '#3e5992', '#414887', '#403b71', '#3a3058', '#322541', '#281a2c'],
+  // RdYlBu, turned round: blue is cold, red is warm.
+  t: ['#313695', '#4575b4', '#74add1', '#abd9e9', '#e0f3f8', '#ffffbf', '#fee090', '#fdae61', '#f46d43', '#d73027', '#a50026'],
+  // YlGnBu: the darker, the saltier.
+  s: ['#ffffd9', '#edf8b1', '#c7e9b4', '#7fcdbb', '#41b6c4', '#1d91c0', '#225ea8', '#253494'],
+  // PuBuGn: the darker, the heavier.
+  d: ['#fff7fb', '#ece2f0', '#d0d1e6', '#a6bddb', '#67a9cf', '#3690c0', '#02818a', '#016c59'],
+  // Blues, without the palest, which can't be seen on white.
+  dive: ['#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08519c', '#08306b'],
 };
-const NEWEST = '#e66a54'; // the newest dive, on top of the others (from cmocean's matter)
+const EMPTY = '#eceeed'; // no good readings
+const NEWEST = '#e66a54'; // the newest dive, on top of the others
 const NAMES = {
   t: { name: 'Temperature', axis: 'temperature (°C)', unit: '°C', edge: 1 },
   s: { name: 'Salinity', axis: 'practical salinity (psu)', unit: 'psu', edge: 1 },
   d: { name: 'Density', axis: 'potential density anomaly (kg/m³)', unit: 'kg/m³', edge: 5 },
 };
+const COLUMNS = 320; // of a section's grid
+const FILL = 4; // dives this many usual waits apart are still joined
 const GAP = 1500; // 150 dbar: wider gaps between readings are left blank
 const SHADES = 64;
+// One frame for all graphs, so they line up across a row.
+const frameBox = ({ tall = H }) => [62, 34, W - 78, tall - 42];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const round = (v) => Math.round(v * 10) / 10;
@@ -37,6 +48,8 @@ export function colour(scale, f) {
   const part = (hex, k) => parseInt(hex.slice(1 + k * 2, 3 + k * 2), 16);
   return `#${[0, 1, 2].map((k) => Math.round(part(stops[i], k) + (x - i) * (part(stops[i + 1], k) - part(stops[i], k))).toString(16).padStart(2, '0')).join('')}`;
 }
+
+const shades = (scale) => Array.from({ length: SHADES }, (_, i) => colour(scale, (i + 0.5) / SHADES));
 
 // Round numbers between a and b, about n of them.
 export function ticks(a, b, n) {
@@ -97,29 +110,33 @@ function frame(box, x, y) {
 
 // The colour bar on the right. With `open`, its ends are points: values
 // beyond them take the end colour.
-function bar(box, scale, lo, hi, name, open) {
+function bar(box, scale, lo, hi, name, open, marks = []) {
   const x = box[2] + 14;
   const [top, end] = open ? [box[1] + 12, box[3] - 12] : [box[1], box[3]];
   const y = (v) => end - ((v - lo) / (hi - lo || 1)) * (end - top);
-  const h = (end - top) / SHADES;
-  const items = [];
-  for (let i = 0; i < SHADES; i++) items.push({ lines: [rect(x, end - (i + 1) * h - (i < SHADES - 1 ? 0.4 : 0), x + 11, end - i * h)], fill: colour(scale, (i + 0.5) / SHADES) });
+  const pixels = Uint8Array.from({ length: SHADES }, (_, i) => SHADES - 1 - i);
+  const items = [{ image: { w: 1, h: SHADES, pixels, colours: shades(scale) }, at: [x, top, x + 11, end] }];
   const edge = open ? [x, top, x + 5.5, top - 10, x + 11, top, x + 11, end, x + 5.5, end + 10, x, end] : rect(x, top, x + 11, end);
   if (open) {
     items.push({ lines: [[x, top, x + 5.5, top - 10, x + 11, top]], fill: colour(scale, 1) });
     items.push({ lines: [[x, end, x + 5.5, end + 10, x + 11, end]], fill: colour(scale, 0) });
   }
   items.push({ lines: [edge], stroke: INK, width: 0.6, close: true });
+  if (marks.length) items.push({ lines: marks.map((v) => [x, y(v), x + 11, y(v)]), stroke: '#000000', width: 0.6 });
   for (const v of ticks(lo, hi, 6)) items.push(text(label(v), x + 15, y(v) + 4));
   items.push(text(name, W - 4, (box[1] + box[3]) / 2, { anchor: 'middle', turn: true }));
   return items;
 }
 
-const pressureAxis = (box, deepest) => {
-  const max = Math.ceil(deepest / 1000) * 1000; // whole 100 dbar, in tenths
+// Down to the depth that half of the dives reached: a few always stop short or
+// go a little deeper.
+const pressureAxis = (box, dives) => {
+  const ends = dives.map((d) => d.p.at(-1)).sort((a, b) => a - b);
+  const max = Math.floor(ends[ends.length >> 1] / 100) * 100 || ends.at(-1); // whole 10 dbar, in tenths
   return {
+    max,
     to: (p) => box[1] + (p / max) * (box[3] - box[1]),
-    at: ticks(0, max / 10, 8).map((v) => [v * 10, label(v)]),
+    at: ticks(0, max / 10, 5).map((v) => [v * 10, label(v)]),
     name: 'pressure (dbar)',
   };
 };
@@ -212,46 +229,60 @@ function section(life, key) {
   const { dives } = life;
   const r = life[key];
   const { name, axis, unit, edge } = NAMES[key];
-  const box = [62, 34, W - 78, H - 42];
-  const y = pressureAxis(box, deepestOf(dives));
+  const box = frameBox(life);
+  const y = pressureAxis(box, dives);
   const times = dives.map((d) => Date.parse(d.time));
-  // Each dive fills the time halfway to its neighbours, but never more than
-  // three quarters of the usual wait, so a silence shows as a blank.
   const waits = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
   const usual = waits[waits.length >> 1] || 864e6;
-  const half = (i, j) => Math.min(Math.abs((times[j] ?? Infinity) - times[i]) / 2, usual * 0.75);
-  const [t0, t1] = [times[0] - half(0, 1), times.at(-1) + half(times.length - 1, times.length - 2)];
+  const [t0, t1] = [times[0] - usual / 2, times.at(-1) + usual / 2];
   const x = (t) => box[0] + ((t - t0) / (t1 - t0)) * (box[2] - box[0]);
 
-  const rows = 200;
-  const step = (y.at.length && (box[3] - box[1]) / (y.to(1) - box[1])) / rows; // tenths of a dbar per row
-  const cols = dives.map((d) => atDepths(d, key, step, rows));
-  const shade = (v) => clamp(Math.floor(((v - r.low) / (r.high - r.low || 1)) * SHADES), 0, SHADES - 1);
-  const byShade = Array.from({ length: SHADES }, () => []);
-  cols.forEach((col, i) => {
-    const [xa, xb] = [x(times[i] - half(i, i - 1)), x(times[i] + half(i, i + 1))];
-    for (let a = 0; a < rows;) {
-      if (col[a] === null) { a++; continue; }
-      const s = shade(col[a]);
-      let b = a + 1;
-      while (b < rows && col[b] !== null && shade(col[b]) === s) b++;
-      // A hair of overlap, so no background shows between the blocks.
-      byShade[s].push(rect(xa, y.to(a * step), Math.min(box[2], xb + 0.3), Math.min(box[3], y.to(b * step) + 0.3)).map((v) => Math.round(v * 100) / 100));
-      a = b;
+  // A grid of equal steps in time and depth. Between readings, and between
+  // dives up to FILL usual waits apart, the value goes in a straight line;
+  // longer silences stay empty.
+  const rows = 240;
+  const step = y.max / rows; // tenths of a dbar per row
+  const known = dives.map((d) => atDepths(d, key, step, rows));
+  const grid = Array.from({ length: COLUMNS }, () => new Array(rows).fill(null));
+  for (let k = 0; k < rows; k++) {
+    const at = times.map((_, i) => i).filter((i) => known[i][k] !== null);
+    let n = 0;
+    for (let c = 0; c < COLUMNS; c++) {
+      const t = t0 + ((c + 0.5) / COLUMNS) * (t1 - t0);
+      while (n < at.length && times[at[n]] < t) n++;
+      const [a, b] = [at[n - 1], at[n]];
+      if (a !== undefined && b !== undefined && times[b] - times[a] <= usual * FILL) {
+        const f = (t - times[a]) / (times[b] - times[a] || 1);
+        grid[c][k] = known[a][k] + f * (known[b][k] - known[a][k]);
+      } else if (a !== undefined && t - times[a] <= usual / 2) grid[c][k] = known[a][k];
+      else if (b !== undefined && times[b] - t <= usual / 2) grid[c][k] = known[b][k];
     }
-  });
-  const items = byShade.map((lines, s) => ({ lines, fill: colour(key, (s + 0.5) / SHADES), crisp: true })).filter((i) => i.lines.length);
+  }
+  const pixels = new Uint8Array(COLUMNS * rows);
+  let empty = false;
+  grid.forEach((col, c) => col.forEach((v, k) => {
+    if (v === null) empty = true;
+    pixels[k * COLUMNS + c] = v === null ? SHADES : clamp(Math.floor(((v - r.low) / (r.high - r.low || 1)) * SHADES), 0, SHADES - 1);
+  }));
+  const items = [{ image: { w: COLUMNS, h: rows, pixels, colours: [...shades(key), EMPTY] }, at: box }];
 
   const levels = ticks(r.low / 1000, r.high / 1000, 4).filter((v) => v * 1000 > r.low && v * 1000 < r.high);
   const xs = times.map(x);
-  const ys = Array.from({ length: rows }, (_, k) => y.to((k + 0.5) * step));
-  const joined = (i) => times[i + 1] - times[i] <= usual * 1.5;
-  items.push({ lines: levels.flatMap((v) => contour(cols, xs, ys, v * 1000, joined)), stroke: '#000000', width: 0.6, box });
+  // Every fourth step is enough for smooth lines.
+  const some = (list) => list.filter((_, i) => i % 4 === 2);
+  const lines = levels.flatMap((v) => contour(
+    some(grid).map(some),
+    some(grid.map((_, c) => box[0] + ((c + 0.5) / COLUMNS) * (box[2] - box[0]))),
+    some(Array.from({ length: rows }, (_, k) => y.to((k + 0.5) * step))),
+    v * 1000,
+  ));
+  items.push({ lines, stroke: '#000000', width: 0.6, box });
+  const joined = (i) => times[i + 1] - times[i] <= usual * FILL;
 
-  let mixed = '';
+  let mixed = empty ? ' Grey: no good readings.' : '';
   if (key === 'd') {
     const lost = dives.filter((d) => d.s.some((v) => v !== null) && d.d.every((v) => v === null)).length;
-    if (lost) mixed = ` Blank for ${lost} ${lost === 1 ? 'dive' : 'dives'} with no measured position, often under sea ice: density depends on the place too.`;
+    if (lost && empty) mixed = ` Grey: no good readings, or no density, for ${lost} ${lost === 1 ? 'dive' : 'dives'} with no measured position, often under sea ice: density depends on the place too.`;
     const lines = [];
     let line = [];
     dives.forEach((d, i) => {
@@ -262,8 +293,8 @@ function section(life, key) {
     const drawn = lines.filter((l) => l.length > 3);
     const depths = dives.map((d) => d.mixed).filter((v) => v !== null);
     if (drawn.length) {
-      items.push({ lines: drawn, stroke: '#f08a24', width: 1.4, box });
-      mixed += ` Orange line: the bottom of the mixed layer, the water that wind and cold keep stirred (from ${label(Math.min(...depths))} to ${label(Math.max(...depths))} dbar deep here).`;
+      items.push({ lines: drawn, stroke: '#d6336c', width: 1.4, box });
+      mixed += ` Pink line: the bottom of the mixed layer, the water that wind and cold keep stirred (from ${label(Math.min(...depths))} to ${label(Math.max(...depths))} dbar deep here).`;
     }
   }
 
@@ -276,65 +307,103 @@ function section(life, key) {
   items.push({ lines: at.map((i) => [xs[i], box[1] - 4, xs[i], box[1]]), stroke: INK, width: 0.8 });
   for (const i of at) items.push(text(String(dives[i].cycle), xs[i], box[1] - 8, { anchor: 'middle' }));
   items.push(text('dive', box[0] - 7, box[1] - 8, { anchor: 'end' }));
-  items.push(...bar(box, key, r.low / 1000, r.high / 1000, axis, true));
+  items.push(...bar(box, key, r.low / 1000, r.high / 1000, axis, true, levels));
   return {
     title: `${name} through time`,
     caption: `Black lines: ${list(levels.map(label))} ${unit}. Colours run from the ${edge === 1 ? '1st to the 99th' : '5th to the 95th'} percentile; all readings lie between ${label(r.min / 1000)} and ${label(r.max / 1000)}.${mixed}`,
-    w: W, h: H, items,
+    w: W, h: life.tall ?? H, items,
   };
 }
 
-const deepestOf = (dives) => dives.reduce((m, d) => Math.max(m, d.p.at(-1)), 0);
 const diveBar = (box, dives) => (dives.length > 1 ? bar(box, 'dive', dives[0].cycle, dives.at(-1).cycle, 'dive number', false) : []);
 
 function overlaid(life, key) {
   const { dives } = life;
   const { name, axis } = NAMES[key];
-  const box = [62, 14, W - 78, H - 42];
+  const box = frameBox(life);
   const x = valueAxis(box, life[key], axis);
-  const y = pressureAxis(box, deepestOf(dives));
+  const y = pressureAxis(box, dives);
   return {
     title: `${name}, every dive`,
-    caption: `One line per dive, from green (first) to dark (latest). Coral: the last one.${offAxis(life[key])}`,
-    w: W, h: H,
+    caption: `One line per dive, from light (first) to dark (latest). Coral: the last one.${offAxis(life[key])}`,
+    w: W, h: life.tall ?? H,
     items: [...everyDive(dives, (d, i) => (d[key][i] === null ? null : [x.to(d[key][i]), y.to(d.p[i])]), box), ...frame(box, x, y), ...diveBar(box, dives)],
   };
 }
 
 function temperatureSalinity(life) {
   const { dives, s, t } = life;
-  const box = [62, 14, W - 78, H - 42];
+  const box = frameBox(life);
   const x = valueAxis(box, s, NAMES.s.axis);
   const up = valueAxis([box[3], 0, box[1], 0], t, NAMES.t.axis); // warm at the top
+  // Water of equal density, as on every oceanographer's version of this graph.
+  const items = [];
+  let equal = '';
+  if (life.water) {
+    const { salt, warmth, density } = life.water;
+    const all = density.flat();
+    const levels = ticks(Math.min(...all), Math.max(...all), 7);
+    items.push({ lines: levels.flatMap((v) => contour(density, salt.map((v2) => x.to(v2 * 1000)), warmth.map((v2) => up.to(v2 * 1000)), v)), stroke: '#b4bfbd', width: 0.7, box });
+    equal = ` Grey lines: equal density at the surface, one for every ${label(levels[1] - levels[0])} kg/m³, heavier towards the lower right.`;
+  }
   return {
     title: 'Temperature and salinity',
-    caption: `Each kind of seawater has its own place on this graph. One line per dive, from green (first) to dark (latest). Coral: the last one.${offAxis(s)}`,
-    w: W, h: H,
-    items: [...everyDive(dives, (d, i) => (d.s[i] === null ? null : [x.to(d.s[i]), up.to(d.t[i])]), box), ...frame(box, x, up), ...diveBar(box, dives)],
+    caption: `Each kind of seawater has its own place on this graph. One line per dive, from light (first) to dark (latest). Coral: the last one.${equal}${offAxis(s)}`,
+    w: W, h: life.tall ?? H,
+    items: [...items, ...everyDive(dives, (d, i) => (d.s[i] === null ? null : [x.to(d.s[i]), up.to(d.t[i])]), box), ...frame(box, x, up), ...diveBar(box, dives)],
   };
 }
 
-// All the graphs this float has the readings for, in Euro-Argo's order.
+// Where the float came up: for the report (the page has the drift replay). The
+// same number of km across and down. Null without two good positions.
+export function trackChart(life) {
+  const { dives } = life;
+  const at = dives.filter((d) => d.lat !== null && d.lon !== null);
+  if (at.length < 2) return null;
+  // Longitudes run on past 180°, so a track across it stays in one piece.
+  let turn = 0;
+  const lons = at.map((d, i) => {
+    const step = i ? d.lon - at[i - 1].lon : 0;
+    if (step > 180) turn -= 360;
+    if (step < -180) turn += 360;
+    return d.lon + turn;
+  });
+  const lats = at.map((d) => d.lat);
+  const mid = (v) => (Math.min(...v) + Math.max(...v)) / 2;
+  const wide = (v) => Math.max(...v) - Math.min(...v);
+  const box = frameBox(life);
+  const [w, h] = [box[2] - box[0], box[3] - box[1]];
+  const squeeze = Math.max(0.05, Math.cos((mid(lats) * Math.PI) / 180));
+  const perDegree = Math.min(h / Math.max(wide(lats) * 1.15, 0.2), w / (Math.max(wide(lons) * 1.15, 0.2) * squeeze));
+  const x = (v) => (box[0] + box[2]) / 2 + (v - mid(lons)) * squeeze * perDegree;
+  const y = (v) => (box[1] + box[3]) / 2 - (v - mid(lats)) * perDegree;
+  const [halfX, halfY] = [w / 2 / squeeze / perDegree, h / 2 / perDegree];
+  const side = (v, plus, minus) => `${label(Math.abs(v))}°${v ? ` ${v < 0 ? minus : plus}` : ''}`;
+  const turned = (v) => ((((v + 180) % 360) + 360) % 360) - 180;
+  const dot = (i, r) => Array.from({ length: 12 }, (_, k) => [x(lons[i]) + r * Math.cos((k * Math.PI) / 6), y(lats[i]) + r * Math.sin((k * Math.PI) / 6)]).flat().map(round);
+  const last = at.length - 1;
+  return {
+    title: 'Where it came up',
+    caption: 'One dot per dive, from light (first) to dark (latest). Coral: the last one. The lines between them are straight; the path below the surface is not measured.',
+    w: W, h: life.tall ?? H,
+    items: [
+      { lines: [at.flatMap((_, i) => [round(x(lons[i])), round(y(lats[i]))])], stroke: '#b4bfbd', width: 0.7, box },
+      ...at.map((_, i) => ({ lines: [dot(i, i === last ? 4 : 2.4)], fill: i === last ? NEWEST : colour('dive', i / last), box })),
+      ...frame(
+        box,
+        { to: x, at: ticks(mid(lons) - halfX, mid(lons) + halfX, 4).map((v) => [v, side(turned(v), 'E', 'W')]), name: 'longitude' },
+        { to: y, at: ticks(Math.max(-90, mid(lats) - halfY), Math.min(90, mid(lats) + halfY), 5).map((v) => [v, side(v, 'N', 'S')]), name: 'latitude' },
+      ),
+      ...diveBar(box, dives),
+    ],
+  };
+}
+
+// All the graphs this float has the readings for, in pairs: through time, and
+// every dive. Temperature against salinity comes last.
 export function lifeCharts(life) {
   const has = ['t', 's', 'd'].filter((k) => life[k]);
-  return [...(life.s ? [temperatureSalinity(life)] : []), ...has.map((k) => section(life, k)), ...has.map((k) => overlaid(life, k))];
-}
-
-// For newcomers: one dive, from the top down, with depth instead of pressure.
-export function oneDive(dive, key) {
-  const v = dive[key].filter((x) => x !== null);
-  if (v.length < 2) return null;
-  const { name, unit } = { t: { name: 'How warm', unit: '°C' }, s: { name: 'How salty', unit: 'g of salt per kg of water, about' } }[key];
-  const box = [62, 14, W - 20, H - 42];
-  const x = valueAxis(box, { from: Math.min(...v), to: Math.max(...v) }, unit);
-  const y = { ...pressureAxis(box, dive.p.at(-1)), name: 'metres down, about' };
-  const drawn = everyDive([dive], (d, i) => (d[key][i] === null ? null : [x.to(d[key][i]), y.to(d.p[i])]), box);
-  return {
-    title: `${name} the water is on the way down`,
-    caption: `Read it from the top: ${(v[0] / 1000).toFixed(1)} near the surface, ${(v.at(-1) / 1000).toFixed(1)} at the deepest reading.`,
-    w: W, h: H,
-    items: [...drawn.map((l) => ({ ...l, stroke: NEWEST, width: 2 })), ...frame(box, x, y)],
-  };
+  return [...has.flatMap((k) => [section(life, k), overlaid(life, k)]), ...(life.s ? [temperatureSalinity(life)] : [])];
 }
 
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -350,8 +419,10 @@ export function toSvg({ title, caption, w, h, items }, whole) {
     for (let k = 2; k < l.length; k += 2) d += `L${l[k]} ${l[k + 1]}`;
     return i.fill || i.close ? `${d}Z` : d;
   }).join('');
-  const body = items.map((i) => (i.lines
-    ? `<path d="${path(i)}" fill="${i.fill ?? 'none'}"${i.stroke ? ` stroke="${i.stroke}" stroke-width="${i.width}" stroke-linejoin="round"` : ''}${i.crisp ? ' shape-rendering="crispEdges"' : ''}${i.box ? ` clip-path="url(#${id})"` : ''}/>`
+  const body = items.map((i) => (i.image
+    ? `<image href="${pngUrl(i.image)}" x="${i.at[0]}" y="${i.at[1]}" width="${i.at[2] - i.at[0]}" height="${i.at[3] - i.at[1]}" preserveAspectRatio="none"/>`
+    : i.lines
+    ? `<path d="${path(i)}" fill="${i.fill ?? 'none'}"${i.stroke ? ` stroke="${i.stroke}" stroke-width="${i.width}" stroke-linejoin="round"` : ''}${i.box ? ` clip-path="url(#${id})"` : ''}/>`
     : `<text ${i.turn ? `transform="translate(${round(i.x)} ${round(i.y)}) rotate(-90)"` : `x="${round(i.x)}" y="${round(i.y)}"`} font-size="${i.size}"${i.anchor ? ` text-anchor="${i.anchor}"` : ''}>${esc(i.text)}</text>`)).join('');
   const [over, under] = whole ? [30, 20] : [0, 0];
   const [height, width] = [h + over + under, w + (whole ? 12 : 0)];

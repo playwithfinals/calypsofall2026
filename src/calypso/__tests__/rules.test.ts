@@ -22,10 +22,10 @@ describe("fleet health (10-day Argo cycle)", () => {
 
 describe("local field note rules", () => {
   it("uses the float's own numbers and bands", () => {
-    const note = generateFieldNote({ wmo: 42, time: "2019-05-01", surfaceTempC: 27, maxDepthDbar: 1800 });
-    expect(note).toContain("Float 42 last surfaced on May 1, 2019");
-    expect(note).toContain("tropically warm, at 27.0\u00b0C");
-    expect(note).toContain("1,800 dbar, about as deep as a standard float is built to go");
+    const note = generateFieldNote({ wmo: 42, time: "2019-05-01", surfaceTempC: 27, maxDepthDbar: 1800, seas: ["Coral Sea", "South Pacific Ocean"] });
+    expect(note).toContain("Float 42 last came up in the Coral Sea.");
+    expect(note).toContain("tropically warm");
+    expect(note).toContain("about as deep as a standard float is built to go");
     // Never claims how long a float has been drifting: that isn't in the data.
     expect(note).not.toContain("drifting since");
   });

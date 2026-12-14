@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { requestFloatAnswer } from '../ask/askFloat.functions';
+import { hasBadWords, KEEP_IT_KIND } from '../ask/askValidation';
 
 // Questions to start with, and after each answer the next ones not asked yet.
 function suggestions(f) {
@@ -136,7 +137,16 @@ export function wireAskFloat(sheet, floats) {
     const b = e.target.closest('.oa-ask-chip');
     if (b) ask(b.textContent);
   };
-  const onSubmit = (e) => { e.preventDefault(); ask(input.value); };
+  const onSubmit = (e) => {
+    e.preventDefault();
+    // Said beside the box, so the question can be changed. The server checks too.
+    if (hasBadWords(input.value)) {
+      input.setCustomValidity(KEEP_IT_KIND);
+      input.reportValidity();
+    } else ask(input.value);
+  };
+  const onInput = () => input.setCustomValidity('');
+  input.addEventListener('input', onInput);
   chips.addEventListener('click', onChip);
   form.addEventListener('submit', onSubmit);
 
@@ -152,6 +162,7 @@ export function wireAskFloat(sheet, floats) {
     offer();
     reset.hidden = true;
     input.value = '';
+    input.setCustomValidity('');
   };
   const onReset = () => { clear(); input.focus(); };
   reset.addEventListener('click', onReset);

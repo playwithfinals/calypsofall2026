@@ -25,12 +25,17 @@ function pdfText(file: Uint8Array) {
   expect(pdf.slice(start, start + 4)).toBe("xref");
   const offsets = [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].map((m) => Number(m[1]));
   offsets.forEach((o, i) => expect(pdf.slice(o).startsWith(`${i + 1} 0 obj`)).toBe(true));
+  const { chars } = JSON.parse(
+    readFileSync(join(__dirname, "..", "site", "pdfFonts.json"), "utf8"),
+  );
   return [...pdf.matchAll(/\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g)]
     .map((m) => {
       const from = m.index + m[0].length;
       return strFromU8(unzlibSync(file.slice(from, from + Number(m[1]))), true);
     })
-    .join("");
+    .flatMap((page) => [...page.matchAll(/<([0-9a-f]*)> Tj/g)])
+    .map((m) => m[1]!.replace(/../g, (h) => chars[parseInt(h, 16) - 32]))
+    .join(" ");
 }
 
 describe("downloads", () => {
@@ -45,20 +50,43 @@ describe("downloads", () => {
     argo();
     const csv = strFromU8((await floatFile("csv", 1902111, "bodc", null))!);
     const lines = csv.trim().split("\r\n");
-    expect(lines[0]).toContain("Argo float 1902111, dive 89, came up 2026-12-11T08:55:58Z");
+    expect(lines[0]).toContain("Argo float 1902111, dive 89");
+    expect(csv).toContain("# time_utc: 2026-12-11T08:55:58Z");
     expect(csv).toContain("https://doi.org/10.17882/42182");
     const table = lines.filter((l) => !l.startsWith("#"));
-    expect(table[0]).toBe("pressure_dbar,temperature_degC,salinity,sigma0_kg_m3");
+    expect(table[0]).toBe(
+      "pressure_dbar,temperature_degC,salinity,sigma0_kg_m3,pressure_qc,temperature_qc,salinity_qc",
+    );
     expect(table.length).toBeGreaterThan(500);
     expect(table[1]!.split(",")[1]).toBe("4.325");
+    for (const l of table.slice(1)) expect(l).toMatch(/,[12],[12],[12]?$/);
   });
 
   it("makes a report that names its source, license and calypso", async () => {
     argo();
     const text = pdfText((await floatFile("pdf", 1902111, "bodc", 2026))!);
-    for (const part of ["Argo float 1902111, 2026", "Source and license", "CC BY 4.0", "calypso"])
+    for (const part of [
+      "Argo float 1902111, 2026",
+      "Abstract",
+      "References",
+      "CC BY 4.0",
+      "calypso",
+      "Figure 7:",
+    ])
       expect(text).toContain(part);
     expect(text).not.toMatch(/NaN|undefined/);
+  });
+
+  it("links every reference in the report", async () => {
+    argo();
+    const pdf = strFromU8((await floatFile("pdf", 1902111, "bodc", null))!, true);
+    for (const url of ["https://doi.org/10.17882/42182", "https://doi.org/10.1029/2004JC002378"])
+      expect(pdf).toContain(`/URI (${url})`);
+    // Each [n] in the text leads to a page that exists.
+    const inside = [...pdf.matchAll(/\/Dest \[(\d+) 0 R/g)].map((m) => m[1]);
+    expect(new Set(inside).size).toBeGreaterThan(0);
+    for (const n of inside) expect(pdf).toMatch(new RegExp(`\\n${n} 0 obj\\n<< /Type /Page `));
+    expect(inside.length).toBeGreaterThanOrEqual(8);
   });
 
   it("gives the assistant every dive in numbers, with the same values as the page", async () => {
@@ -72,6 +100,14 @@ describe("downloads", () => {
     expect(said).toContain("2 with good data from 2025-12-01 to 2026-12-11");
     expect(said).toContain(`1000 dbar: ${one.dives[0]!.at[3]!.t!.toFixed(2)} C`);
     expect(said).not.toMatch(/NaN|undefined|null/);
+  });
+
+  it("gives no file rather than a wrong one", async () => {
+    // Cut short, and the file of another float.
+    vi.stubGlobal("fetch", async () => new Response(nc.slice(0, nc.byteLength / 2)));
+    await expect(floatFile("pdf", 1902111, "half", null)).rejects.toThrow("cut short");
+    argo();
+    await expect(floatFile("csv", 1902112, "bodc", null)).rejects.toThrow("not 1902112");
   });
 
   it("says so when a year has no dives", async () => {

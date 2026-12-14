@@ -4,6 +4,7 @@ import { getDatasetMeta } from '../data/index.js';
 import { getFleetStatus } from '../notes/fleetHealth.js';
 import { SERVERS, rawReadingsUrl } from './sources.js';
 import { onFullscreenChange } from './fullscreen.js';
+import { bothTimes, dayText } from './times.js';
 
 // "How do we know?" Every number drawn from the data (the strip above
 // the map and the selected float's log) is a small button. Clicking it
@@ -15,13 +16,6 @@ import { onFullscreenChange } from './fullscreen.js';
 
 const num = (v, digits = 1) => Number(v).toLocaleString('en-US', { maximumFractionDigits: digits });
 const metres = (dbar) => Math.round(dbar).toLocaleString('en-US');
-const utcDay = (t) => {
-  const d = new Date(String(t).slice(0, 10) + 'T00:00:00Z');
-  return Number.isNaN(d.getTime())
-    ? String(t).slice(0, 10)
-    : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-};
-const utcClock = (t) => String(t).slice(11, 16);
 const shallowest = (f) => f.depthProfile[0]?.pressureDbar;
 const extreme = (floats, key, pick) => floats.reduce((a, b) => (pick(b[key], a[key]) ? b : a));
 
@@ -30,15 +24,23 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
   const n = floats.length;
 
   switch (key) {
+    case 'checked':
+      return {
+        lines: [
+          `When you open this page, it asks Argo which of these ${n} floats have come up since the last copy, and reads their new dives. It asks again every half hour.`,
+          'A float is under water for about ten days at a time, so this is its newest dive, not a live signal.',
+        ],
+        link: { href: 'https://argo.ucsd.edu/data/', text: 'How Argo shares its data' },
+      };
     case 'floats': {
-      const lines = [`${n} floats, counted straight from the dataset file the pipeline saved${meta.generatedAt ? ` on ${utcDay(meta.generatedAt)}` : ''}. Each one is shown by its latest profile.`];
-      lines.push(`The pipeline opens the newest file of every float that surfaced in the last 7 days, keeps the complete profiles (from within 10 dbar of the surface down to at least 1,900), and picks ${n} of them by chance, whatever their position. So where Argo has many floats, the map does too.`);
+      const lines = [`${n} floats, counted straight from the data file saved${meta.generatedAt ? ` on ${dayText(meta.generatedAt)}` : ''}. Each one is shown by its latest profile.`];
+      lines.push(`The site opens the newest file of every float that surfaced in the last 7 days, keeps the complete profiles (from within 10 dbar of the surface down to at least 1,900), and picks ${n} of them by chance, whatever their position. So where Argo has many floats, the map does too.`);
       return { lines };
     }
     case 'deepest': {
       const f = extreme(floats, 'maxDepthDbar', (a, b) => a > b);
       const lines = [
-        `${num(f.maxDepthDbar)} dbar, the deepest reading in any of the ${n} profiles. It came from float ${f.wmo} on ${utcDay(f.time)}.`,
+        `${num(f.maxDepthDbar)} dbar, the deepest reading in any of the ${n} profiles. It came from float ${f.wmo} on ${dayText(f.time)}.`,
         `Floats measure pressure, not depth. One decibar is about one metre of seawater, so that is roughly ${metres(f.maxDepthDbar)} m down.`,
       ];
       lines.push(`A standard Argo float dives to 2,000 dbar before it comes up.${f.maxDepthDbar > 2200 ? ' This one is a Deep Argo float, built to go much further.' : ''}`);
@@ -51,7 +53,7 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
       const tops = withT.map(shallowest).filter(Number.isFinite);
       return {
         lines: [
-          `A float's “surface” temperature is the shallowest reading in its profile. The coldest here is ${num(cold.surfaceTempC)}°C from float ${cold.wmo}, the warmest ${num(warm.surfaceTempC)}°C from float ${warm.wmo}.`,
+          `A float's “surface” temperature is the shallowest reading in its profile. The coldest here is ${num(cold.surfaceTempC)} °C from float ${cold.wmo}, the warmest ${num(warm.surfaceTempC)} °C from float ${warm.wmo}.`,
           `Those shallowest readings were taken between ${num(Math.min(...tops))} and ${num(Math.max(...tops))} dbar down, depending on the float, so “surface” means near the top, not right at it.`,
         ],
       };
@@ -62,7 +64,7 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
       return {
         lines: [
           `Every level in every profile where the float logged pressure, temperature and salinity together: ${total.toLocaleString('en-US')} in all, ${Math.min(...counts).toLocaleString('en-US')} to ${Math.max(...counts).toLocaleString('en-US')} per float.`,
-          'The pipeline drops any level that is missing one of the three, so no gap is filled in with a guess.',
+          'It drops any level that is missing one of the three, so no gap is filled in with a guess.',
         ],
       };
     }
@@ -79,8 +81,8 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
       const p = shallowest(float);
       return {
         lines: [
-          `The shallowest of this profile's ${float.depthProfile.length.toLocaleString('en-US')} readings, taken ${num(p)} dbar down (about ${metres(p)} m) on ${utcDay(float.time)}.`,
-          'Argo temperature sensors are accurate to about ±0.002°C.',
+          `The shallowest of this profile's ${float.depthProfile.length.toLocaleString('en-US')} readings, taken ${num(p)} dbar down (about ${metres(p)} m) on ${dayText(float.time)}.`,
+          'Argo temperature sensors are accurate to about ±0.002 °C.',
         ],
         link: { href: 'https://argo.ucsd.edu/data/data-faq/', text: 'Argo data FAQ' },
       };
@@ -96,8 +98,8 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
     case 'time':
       return {
         lines: [
-          `The profile's own timestamp on the server: ${utcDay(float.time)}, ${utcClock(float.time)} UTC.`,
-          'The log shows the UTC date, so it reads the same wherever you are.',
+          `The profile's own timestamp on the server: ${bothTimes(float.time)}.`,
+          'The date shown is the one in UTC, the time Argo uses.',
         ],
       };
     case 'age': {
@@ -106,7 +108,7 @@ export function explain(key, { floats, meta, float, now = new Date() }) {
         : `${daysSince} whole ${daysSince === 1 ? 'day' : 'days'} passed`;
       return {
         lines: [
-          `${passed} between this profile, at ${utcClock(float.time)} UTC on ${utcDay(float.time)}, and now.`,
+          `${passed} between this profile, at ${bothTimes(float.time)}, and now.`,
           'A float comes up about every 10 days, so up to 15 days counts as on schedule, up to 30 as overdue, and anything longer as gone quiet.',
         ],
       };
@@ -138,7 +140,7 @@ export function wireProvenance(floats) {
     const w = pop.offsetWidth;
     const h = pop.offsetHeight;
     const gap = 8;
-    const left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+    const left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left));
     const below = r.bottom + gap;
     // Below the number unless it would run off the bottom and there's
     // room above that stays clear of the sticky top bar.
@@ -173,7 +175,7 @@ export function wireProvenance(floats) {
     });
     const foot = document.createElement('p');
     foot.className = 'oa-how-pop-foot';
-    foot.append(`From ${used ? used.name : meta.source}${float?.live ? ', read straight from Argo just now' : meta.generatedAt ? `, saved ${utcDay(meta.generatedAt)}` : ''}.`);
+    foot.append(`From ${used ? used.name : meta.source}${float?.live ? ', read straight from Argo just now' : meta.generatedAt ? `, saved ${dayText(meta.generatedAt)}` : ''}.`);
     const links = [];
     if (float) links.push({ href: rawReadingsUrl(float), text: 'Raw readings' });
     if (said.link) links.push(said.link);

@@ -6,7 +6,6 @@ import { theme, tempColor } from '../theme.js';
 import { selectedFloatId } from '../state/store.js';
 import { createTerminatorLayer } from './terminator.js';
 import { bobFor, splash } from '../site/floatLife.js';
-import { currentPaths } from './currents.js';
 import { getDatasetMeta } from '../data/index.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -54,20 +53,18 @@ export async function createMap(container, floats, pick) {
   const isLive = getDatasetMeta().source.startsWith('live');
   const markersByWmo = []; // one Map<wmo, {g, ring}> per tile
   const floatGroups = []; // one per tile
-  const flowGroups = []; // one per tile, for the currents
+  const depthGroups = []; // one per tile
   const terminatorUpdaters = [];
   for (const offset of [-width, 0, width]) {
     const tile = document.createElementNS(NS, 'g');
     tile.setAttribute('transform', `translate(${offset},0)`);
+    const depthGroup = document.createElementNS(NS, 'g');
+    tile.appendChild(depthGroup);
+    depthGroups.push(depthGroup);
     drawLand(tile, path, land);
     drawGeographicLines(tile, path, lines, offset);
     labelEls.push(...drawMarineLabels(tile, projection, marine));
     terminatorUpdaters.push(createTerminatorLayer(tile, projection));
-
-    const flowGroup = document.createElementNS(NS, 'g');
-    flowGroup.setAttribute('class', 'oa-currents');
-    tile.appendChild(flowGroup);
-    flowGroups.push(flowGroup);
 
     const floatsGroup = document.createElementNS(NS, 'g');
     tile.appendChild(floatsGroup);
@@ -77,7 +74,13 @@ export async function createMap(container, floats, pick) {
     world.appendChild(tile);
   }
 
+  // The depths come a moment later; the map is fine without them.
+  fetch('/data/depths.json').then(readMapFile).then(({ levels }) => {
+    drawDepths(depthGroups, levels, width, height);
+  }).catch(() => {});
+
   let scale = 1; // how big the dots are drawn (see sizeMarkers)
+  let unit = 1; // map units per screen pixel, so dots and names keep their size when the window changes
   const place = (m) => m.at.setAttribute('transform', `translate(${m.x},${m.y}) scale(${scale})`);
 
   function drawFloats(entrance) {
@@ -114,11 +117,16 @@ export async function createMap(container, floats, pick) {
   // Dots grow slower than the map when you zoom in, so floats that are
   // close together come apart.
   function sizeMarkers(k) {
-    svg.style.setProperty('--oa-text', String(k ** -0.75)); // map names, in calypso.css
-    scale = k ** -0.75 * (width < 700 ? 0.75 : 1);
+    svg.style.setProperty('--oa-text', String(k ** -0.75 * unit)); // map names, in calypso.css
+    scale = k ** -0.75 * unit * (container.clientWidth < 700 ? 0.75 : 1);
     for (const tile of markersByWmo) tile.forEach(place);
   }
-  sizeMarkers(1);
+  const fit = () => {
+    if (!container.clientWidth) return;
+    unit = 1 / Math.max(container.clientWidth / width, container.clientHeight / height);
+    sizeMarkers(zoomTransform(svg).k);
+  };
+  fit();
 
   const zoomBehavior = wireZoom(svg, world, width, height, labelEls, sizeMarkers);
   // The reset button: back to the whole world, no float selected.
@@ -208,13 +216,12 @@ export async function createMap(container, floats, pick) {
 
   return {
     svg,
-    hover, // makes one float's dot bigger; null for none
-    // The average current at about 1,000 m, or null for none.
-    currents: (field) => {
-      const { flows, heads } = field ? currentPaths(field, width) : { flows: [], heads: '' };
-      for (const g of flowGroups) {
-        g.innerHTML = field ? `${flows.map((d, i) => `<path class="oa-flow oa-flow-${i}" d="${d}"/>`).join('')}<path class="oa-flow-heads" d="${heads}"/>` : '';
-      }
+    // The window changed size (or went full screen): the drawing stretches by itself.
+    fit,
+    // Fades every float that isn't in `found`.
+    only: (found) => {
+      const wmos = new Set(found.map((f) => f.wmo));
+      for (const tile of markersByWmo) for (const [wmo, m] of tile) m.at.classList.toggle('is-faded', !wmos.has(wmo));
     },
     // Moves and recolours the dots of floats that have just surfaced again.
     refresh: (updated) => {
@@ -248,6 +255,19 @@ export async function createMap(container, floats, pick) {
 function readMapFile(response) {
   if (!response.ok) throw new Error(`Map data ${response.status}`);
   return response.json();
+}
+
+// Each level lies on top of the one before, so the deeper, the darker. Rings
+// are flat lists of lon, lat (scripts/make-depths.mjs).
+function drawDepths(groups, levels, width, height) {
+  const at = (r, i) => `${(((r[i] + 180) / 360) * width).toFixed(1)} ${(((90 - r[i + 1]) / 180) * height).toFixed(1)}`;
+  const outline = (r) => {
+    let d = `M${at(r, 0)}`;
+    for (let i = 2; i < r.length; i += 2) d += `L${at(r, i)}`;
+    return `${d}Z`;
+  };
+  const html = levels.map((l) => `<path class="oa-depth" fill-rule="evenodd" d="${l.rings.map(outline).join('')}"/>`).join('');
+  for (const g of groups) g.innerHTML = html;
 }
 
 function drawLand(tile, path, land) {
@@ -429,4 +449,4 @@ function makeFloatMarker(f, life) {
   return { g };
 }
 
-const markerTitle = (f) => `Float ${f.wmo}, ${f.surfaceTempC.toFixed(1).replace('-', '−')}°C at the surface`;
+const markerTitle = (f) => `Float ${f.wmo}, ${f.surfaceTempC.toFixed(1).replace('-', '−')} °C at the surface`;

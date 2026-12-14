@@ -17,6 +17,7 @@ const SERVERS = [
   "https://argo-gdac-sandbox.s3.amazonaws.com/pub/dac/", // its copy on S3
 ];
 const TIMEOUT_MS = 45_000;
+const PATIENCE_MS = 6_000;
 const MAX_BYTES = 60e6; // the largest today is 25 MB
 const FILL = 99990;
 
@@ -50,6 +51,9 @@ export type LifeDive = {
 export type WholeLife = {
   wmo: number;
   file: string;
+  newestFile?: string; // the newest dive's own file, if `file` doesn't have it yet
+  // As Argo's file has it. `updated`: when Argo last wrote the file.
+  about: { model: string; project: string; lead: string; updated: string };
   readings: number; // good temperature readings in all dives
   dives: LifeDive[];
   // The last of these dives with all its readings, unrounded.
@@ -65,6 +69,8 @@ export type WholeLife = {
   t: Range | null;
   s: Range | null;
   d: Range | null;
+  // Density at the surface for a grid of salinities and temperatures.
+  water: { salt: number[]; warmth: number[]; density: number[][] } | null;
 };
 
 // Counts values in steps of a thousandth, so percentiles need no sorting.
@@ -106,7 +112,13 @@ class Counts {
 
 const step = (p: number) => (p < 200 ? 5 : p < 1000 ? 10 : 20);
 
-export type Reading = { p: number; t: number; s: number | null; d: number | null };
+export type Reading = {
+  p: number;
+  t: number;
+  s: number | null;
+  d: number | null;
+  flags?: string; // Argo's, for pressure, temperature and salinity: 1 good, 2 probably good
+};
 
 // The depths (dbar) at which dives are compared with each other.
 export const DEPTHS = [10, 100, 500, 1000, 1900];
@@ -204,6 +216,28 @@ export function mixedLayer(all: Reading[]): number | null {
   return null; // mixed all the way down
 }
 
+// Covers the graph of temperature against salinity and a little more.
+function waterGrid(s: Range, t: Range, { lat, lon }: { lat: number | null; lon: number | null }) {
+  if (lat === null || lon === null) return null;
+  const along = ({ from, to }: Range) => {
+    const pad = (to - from) * 0.05 || 20;
+    return Array.from(
+      { length: 40 },
+      (_, i) => (from - pad + (i / 39) * (to - from + 2 * pad)) / 1000,
+    );
+  };
+  const [salt, warmth] = [along(s).map((v) => Math.max(0, v)), along(t)];
+  const density = densityAt(lon, lat);
+  return { salt, warmth, density: salt.map((sv) => warmth.map((tv) => density(sv, tv, 0))) };
+}
+
+// Argo's names are padded with blanks and may have accents.
+const words = (t = "") =>
+  new TextDecoder()
+    .decode(Uint8Array.from(t, (c) => c.charCodeAt(0)))
+    .replace(/[\s\0]+/g, " ")
+    .trim();
+
 const milli = (v: number) => Math.round(v * 1000);
 
 export function parseWholeLife(
@@ -217,6 +251,7 @@ export function parseWholeLife(
   const done = new Set<number>();
   let newest: WholeLife["newest"] = null;
   let lastTime = "";
+  const about = { model: "", project: "", lead: "", updated: "" };
   for (const buf of files) {
     const nc = readNetcdf(buf);
     const num = (n: string) => (nc.read(n) as number[] | null) ?? [];
@@ -226,6 +261,15 @@ export function parseWholeLife(
     const timeQc = text("JULD_QC").join("");
     const placeQc = text("POSITION_QC").join("");
     const sampling = text("VERTICAL_SAMPLING_SCHEME");
+    const owner = words(text("PLATFORM_NUMBER")[0]);
+    if (owner && owner !== String(wmo))
+      throw new Error(`the file is of float ${owner}, not ${wmo}`);
+    const wrote = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)/.exec(text("DATE_UPDATE").join(""));
+    if (wrote && !about.updated)
+      about.updated = `${wrote.slice(1, 4).join("-")}T${wrote.slice(4).join(":")}Z`;
+    about.model = words(text("PLATFORM_TYPE").at(-1)) || about.model;
+    about.project = words(text("PROJECT_NAME").at(-1)) || about.project;
+    about.lead = words(text("PI_NAME").at(-1)) || about.lead;
     const [cycles, juld, lats, lons] = ["CYCLE_NUMBER", "JULD", "LATITUDE", "LONGITUDE"].map(
       num,
     ) as [number[], number[], number[], number[]];
@@ -246,6 +290,11 @@ export function parseWholeLife(
         const v = view.getFloat32(v0 + k * 4);
         return Number.isFinite(v) && Math.abs(v) < FILL ? v : null;
       };
+    };
+
+    const flagOf = (name: string, i: number) => {
+      const flag = nc.vars.get(`${name}_QC`);
+      return (k: number) => String.fromCharCode(flag ? bytes[flag.begin + i * levels + k]! : 32);
     };
 
     const good = (q: string | undefined) => q === "1" || q === "2";
@@ -273,7 +322,7 @@ export function parseWholeLife(
       // Density needs the place too (seawater's make-up differs between oceans).
       const placed = good(placeQc[i]) && Math.abs(lats[i]!) <= 90 && Math.abs(lons[i]!) <= 360;
       const density = placed ? densityAt(lons[i]!, lats[i]!) : null;
-      const all: Reading[] = [];
+      const all: (Reading & { k: number })[] = [];
       for (let k = 0; k < levels; k++) {
         const [pk, tk, sk] = [p(k), t(k), s(k)];
         if (pk === null || tk === null || pk < 0) continue;
@@ -283,6 +332,7 @@ export function parseWholeLife(
           t: tk,
           s: salty,
           d: density && salty !== null ? density(salty, tk, pk) : null,
+          k,
         });
       }
       if (all.length < 5) continue;
@@ -293,15 +343,17 @@ export function parseWholeLife(
         if (r.s !== null) ss.add(milli(r.s));
         if (r.d !== null) ds.add(milli(r.d));
       }
-      if (!newest || time > newest.time)
+      if (!newest || time > newest.time) {
+        const flags = [`PRES${adj}`, `TEMP${adj}`, `PSAL${adj}`].map((name) => flagOf(name, i));
         newest = {
           cycle: cycles[i]!,
           time,
           lat: placed ? lats[i]! : null,
           lon: placed ? lons[i]! : null,
           mode: modes[i] ?? "",
-          readings: all,
+          readings: all.map(({ k, ...r }) => ({ ...r, flags: flags.map((f) => f(k)).join("") })),
         };
+      }
       const sent = thin(all);
       const mixed = mixedLayer(all);
       dives.push({
@@ -326,32 +378,49 @@ export function parseWholeLife(
     }
   }
   dives.sort((a, b) => (a.time < b.time ? -1 : 1));
+  const [t, s] = [ts.range(0.01), ss.range(0.01)];
   return {
     wmo,
     file,
+    about,
     readings: ts.total,
     dives,
     newest,
     lastTime,
-    t: ts.range(0.01),
-    s: ss.range(0.01),
+    water: t && s && newest ? waterGrid(s, t, newest) : null,
+    t,
+    s,
     d: ds.range(0.05),
   };
 }
 
+// The first server, and the second one as well if the first fails or hasn't
+// finished in a while: some days it is very slow. The first whole file wins.
 async function read(file: string, fetchImpl: typeof fetch): Promise<ArrayBuffer> {
-  let lastError: unknown = null;
-  for (const base of SERVERS) {
-    try {
-      const res = await fetchImpl(base + file, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-      if (!res.ok) throw new Error(`${res.status}`);
-      if (Number(res.headers.get("content-length")) > MAX_BYTES) throw new Error("too big");
-      return await res.arrayBuffer();
-    } catch (e) {
-      lastError = e;
-    }
+  const done = new AbortController();
+  const ask = async (base: string) => {
+    const signal = AbortSignal.any([done.signal, AbortSignal.timeout(TIMEOUT_MS)]);
+    const res = await fetchImpl(base + file, { signal });
+    if (!res.ok) throw new Error(`${res.status}`);
+    if (Number(res.headers.get("content-length")) > MAX_BYTES) throw new Error("too big");
+    const buf = await res.arrayBuffer();
+    readNetcdf(buf); // throws if it isn't whole
+    return buf;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const first = ask(SERVERS[0]!);
+  const second = new Promise<void>((go) => {
+    timer = setTimeout(go, PATIENCE_MS);
+    first.catch(() => go());
+  }).then(() => ask(SERVERS[1]!));
+  try {
+    return await Promise.any([first, second]);
+  } catch (e) {
+    throw (e as AggregateError).errors.at(-1);
+  } finally {
+    clearTimeout(timer);
+    done.abort();
   }
-  throw lastError;
 }
 
 export async function readWholeLife(
@@ -369,7 +438,9 @@ export async function readWholeLife(
   const newer = week?.floats.find((f) => f.wmo === wmo);
   if (!newer || Date.parse(newer.time) < Date.parse(life.lastTime) + 3_600_000) return life;
   const extra = await read(newer.file, fetchImpl).catch(() => null);
-  return extra ? parseWholeLife([all, extra], wmo, file, year) : life;
+  if (!extra) return life;
+  const both = parseWholeLife([all, extra], wmo, file, year);
+  return both.newest?.time === life.newest?.time ? both : { ...both, newestFile: newer.file };
 }
 
 // The last few, for ten minutes: after the graphs someone often wants the file.

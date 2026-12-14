@@ -1,3 +1,5 @@
+import { bothTimes } from './times.js';
+
 // The clock under the map: how long ago the daily data job ran,
 // e.g. "Data updated 3 hours ago", or Argo was last asked for newer dives.
 // Ticks every minute; the exact time is in the tooltip.
@@ -12,7 +14,7 @@ export function wireUpdated(el, iso, what = 'Data updated') {
       : `${Math.round(min / 1440)} days ago`;
     el.textContent = `${what} ${ago}`;
   };
-  el.title = `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  el.title = bothTimes(at);
   tick();
   const id = setInterval(tick, 60_000);
   return () => { clearInterval(id); el.textContent = ''; };

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { bootCalypso } from "@/calypso/boot";
 import { MapWindow } from "@/calypso/MapParts";
+import { Footer } from "@/calypso/Footer";
 
 const TITLE = "calypso: provenance-aware exploration of the Argo float network";
 const DESCRIPTION =
@@ -152,7 +153,7 @@ function CalypsoPage() {
             </p>
             <nav className="oa-pills" aria-label="Project links">
               <a className="oa-pill" href="/calypso-paper.pdf" target="_blank" rel="noopener">
-                Paper &#8599;
+                Paper (draft) &#8599;
               </a>
               <a
                 className="oa-pill"
@@ -176,20 +177,13 @@ function CalypsoPage() {
             </nav>
           </div>
           <figure className="oa-hero-portrait">
-            <a
-              href="https://en.wikipedia.org/wiki/Calypso_(mythology)"
-              target="_blank"
-              rel="noopener"
-              aria-label="Read about Calypso in mythology"
-            >
-              <img
-                src="/images/calypso.jpg"
-                alt="Kalipso, Bogini pieknowlosa, a portrait of Calypso by Jan Styka"
-                width={531}
-                height={635}
-                fetchPriority="high"
-              />
-            </a>
+            <img
+              src="/images/calypso.jpg"
+              alt="Calypso, painted by Jan Styka"
+              width={531}
+              height={635}
+              fetchPriority="high"
+            />
             <figcaption>
               <a
                 href="https://en.wikipedia.org/wiki/Calypso_(mythology)"
@@ -208,7 +202,7 @@ function CalypsoPage() {
         </div>
       </header>
 
-      {/* Abstract: the whole project in four lines, before anything else. */}
+      {/* Abstract: the whole project in short, before anything else. */}
       <section id="oa-orientation" className="oa-section oa-abstract">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">ABSTRACT</span>
@@ -228,7 +222,7 @@ function CalypsoPage() {
       <section id="oa-atlas" className="oa-section oa-atlas-section">
         <div className="oa-atlas-head">
           <span className="oa-eyebrow">THE MAP</span>
-          <h2>Pick a float</h2>
+          <h2>Argo floats around the world</h2>
           <p>
             Each dot is a float, sitting where it last came up. Blue ones found cold water at the
             surface, orange ones warm. The ones that reported recently bob a little faster. Click a
@@ -236,10 +230,8 @@ function CalypsoPage() {
             move around, scroll to zoom, and use the corner button for full screen.
           </p>
           <p>
-            Why only 100? Argo has about 3,800 floats at work. Every dot here carries its whole
-            dive, often close to a thousand readings, and loading that for all of them would make
-            this page painfully slow. We&rsquo;re a small student project, so we show 100, picked by
-            chance.
+            The map shows 100 of the roughly 3,800 floats Argo has at work, picked by chance. Every
+            dot carries its whole dive, often close to a thousand readings.
           </p>
         </div>
         <MapWindow />
@@ -250,7 +242,7 @@ function CalypsoPage() {
       <section id="oa-mechanism" className="oa-section">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">HOW A FLOAT WORKS</span>
-          <h2>No engine, just a bag of oil</h2>
+          <h2>How a float sinks and rises</h2>
           <p>
             A float has no engine and no propeller. Inside is a battery, a pump and a tank of oil.
             Outside is a bag, called a bladder, about the size of a large grapefruit. Pump the oil
@@ -295,6 +287,18 @@ function CalypsoPage() {
             days since the early 2000s, and you can watch the ocean change, including how much heat
             it is soaking up.
           </p>
+          <p>
+            The ocean has taken in about 90% of the extra heat from global warming (
+            <a
+              href="https://science.nasa.gov/earth/explore/earth-indicators/ocean-warming/"
+              target="_blank"
+              rel="noopener"
+            >
+              NASA
+            </a>
+            ). Warm water takes up more room, so the sea rises. Satellites only see the surface.
+            Floats measure what is underneath.
+          </p>
           <figure className="oa-plate">
             <img
               src="/images/argo_env_impact.png"
@@ -314,7 +318,7 @@ function CalypsoPage() {
       <section id="oa-background" className="oa-section">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">THE PROGRAM</span>
-          <h2>A fleet, shared by everyone</h2>
+          <h2>A fleet shared by everyone</h2>
           <p>
             Argo is run by many countries together. About 3,800 floats are out there at any time,
             each measuring down to 2,000 metres (
@@ -349,7 +353,7 @@ function CalypsoPage() {
             keeps Odysseus on her island for seven years (that&rsquo;s her at the top of the page,
             painted by Jan Styka). Her name comes from the Greek <em>kalyptein</em>, to hide, so it
             roughly means &ldquo;she who conceals&rdquo;. The ocean hides almost everything below
-            its surface. Floats are one of the few ways we get to look.
+            its surface. Floats are one of the few ways to look.
           </p>
           <p>
             In the <em>Odyssey</em> she is also the daughter of Atlas, and this project started out
@@ -377,7 +381,7 @@ function CalypsoPage() {
           <div className="oa-how-block">
             <h3>The data</h3>
             <p>
-              Every float here comes from the public Argo servers. Once a day a script reads the
+              Every float here comes from the public Argo servers. Once a day the site reads the
               Argo GDAC&rsquo;s list of this week&rsquo;s profiles and opens the newest file of each
               float here that has surfaced. It only uses complete profiles: ones that start within
               10 dbar of the surface, reach at least 1,900 dbar and have no gap over 150. It leaves
@@ -387,9 +391,9 @@ function CalypsoPage() {
               has many floats the map does too. A float that stays silent for 30 days gives its
               place to another one, also picked by chance. When you open the page, the server also
               checks which of them have surfaced since and reads those straight from Argo, and it
-              checks again before every download. If Argo can&rsquo;t be reached, the last dives we
-              have stay, with their own dates, and the page says so once they are more than three
-              days out of date. It never makes data up.
+              checks again before every download. If Argo can&rsquo;t be reached, the last dives
+              stay, with their own dates, and the page says so once they are more than three days
+              out of date. It never makes data up.
             </p>
             <p>
               It follows Argo&rsquo;s own{" "}
@@ -406,14 +410,20 @@ function CalypsoPage() {
               research on small changes, Argo advises waiting for the reviewed files.
             </p>
             <p>
-              Past positions come from Ifremer&rsquo;s ERDDAP server. A short check code is saved
-              with the data, so anyone can confirm later that not a single number has changed. For a
-              float&rsquo;s complete official record (its launch, every dive, all its charts and
-              files), each float’s pop-up links to its page on{" "}
+              Past positions come from Ifremer&rsquo;s ERDDAP server. For a float&rsquo;s complete
+              official record (its launch, every dive, all its charts and files), each float’s
+              pop-up links to its page on{" "}
               <a href="https://fleetmonitoring.euro-argo.eu/" target="_blank" rel="noopener">
                 Euro-Argo Fleet Monitoring
               </a>
               .
+            </p>
+            <p>
+              The sea on the map is shaded by its depth, from{" "}
+              <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">
+                Natural Earth
+              </a>
+              : the darker, the deeper, with steps at 200, 2,000, 4,000 and 6,000 metres.
             </p>
             <p id="oa-data-status" className="oa-data-status"></p>
           </div>
@@ -444,7 +454,7 @@ function CalypsoPage() {
               <a href="https://doi.org/10.1029/2004JC002378" target="_blank" rel="noopener">
                 de Boyer Mont&eacute;gut et al. 2004
               </a>
-              ). We left out the usual rainbow colours, because they make edges appear where the
+              ). The usual rainbow colours are left out, because they make edges appear where the
               water has none (
               <a href="https://doi.org/10.5670/oceanog.2016.66" target="_blank" rel="noopener">
                 Thyng et al. 2016
@@ -527,31 +537,7 @@ function CalypsoPage() {
         </div>
       </section>
 
-      <footer className="oa-footer">
-        <p className="oa-footer-names">Bhavishya Srivastava</p>
-        <p className="oa-footer-meta">My junior year research project, Fall 2026</p>
-        <p>
-          <a href="#oa-threshold" className="oa-backtop">
-            Back to top &#8593;
-          </a>
-        </p>
-        <div className="oa-footer-sea" aria-hidden="true">
-          <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
-            <path
-              className="oa-wave oa-wave-1"
-              d="M0 40 Q150 20 300 40 T600 40 T900 40 T1200 40 V120 H0Z"
-            />
-            <path
-              className="oa-wave oa-wave-2"
-              d="M0 62 Q150 44 300 62 T600 62 T900 62 T1200 62 V120 H0Z"
-            />
-            <path
-              className="oa-wave oa-wave-3"
-              d="M0 84 Q150 70 300 84 T600 84 T900 84 T1200 84 V120 H0Z"
-            />
-          </svg>
-        </div>
-      </footer>
+      <Footer />
     </>
   );
 }

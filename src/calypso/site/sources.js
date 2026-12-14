@@ -1,7 +1,6 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { getDatasetMeta } from '../data/index.js';
-import { openRideDown } from './rideDown.js';
 
 // Where the data comes from:
 // 1. "All sources" on the data line lists the official servers behind
@@ -16,7 +15,7 @@ export const SERVERS = [
 ];
 
 // The eleven national Data Assembly Centres that process Argo data.
-const DACS = {
+export const DACS = {
   aoml: 'AOML, NOAA (USA)',
   bodc: 'BODC (UK)',
   coriolis: 'Coriolis, Ifremer (France)',
@@ -30,11 +29,18 @@ const DACS = {
   nmdis: 'NMDIS (China)',
 };
 
-// How far Argo has checked a dive: its data mode.
-const CHECKED = {
-  R: 'Passed Argo’s automatic checks; no expert has reviewed it yet.',
-  A: 'Passed Argo’s automatic checks, with Argo’s correction applied; no expert has reviewed it yet.',
-  D: 'Reviewed by an expert.',
+// Their own websites (checked 2026-12-14). Korea's KMA site is down for now.
+export const DAC_SITES = {
+  aoml: 'https://www.aoml.noaa.gov/argo/',
+  bodc: 'https://www.bodc.ac.uk/data/hosted_data_systems/argo_floats/',
+  coriolis: 'https://www.coriolis.eu.org/',
+  csio: 'https://www.argo.org.cn/',
+  csiro: 'https://www.csiro.au/en/',
+  incois: 'https://incois.gov.in/argo/',
+  jma: 'https://www.data.jma.go.jp/argo/data/index.html',
+  kordi: 'https://www.kiost.ac.kr/eng.do',
+  meds: 'https://www.meds-sdmm.dfo-mpo.gc.ca/isdm-gdsi/argo/index-eng.html',
+  nmdis: 'https://www.nmdis.org.cn/',
 };
 
 // One float's latest-profile rows on Ifremer ERDDAP, for that UTC day.
@@ -54,7 +60,7 @@ const ext = (href, text) => {
 };
 
 // The list of servers, shown in the page flow under its button.
-function serverList(meta) {
+function serverList() {
   const box = document.createElement('div');
   box.className = 'oa-src-list';
   box.id = 'oa-src-list';
@@ -71,16 +77,6 @@ function serverList(meta) {
   foot.className = 'oa-src-list-foot';
   foot.append('The floats themselves belong to the ', ext('https://argo.ucsd.edu', 'Argo Program'), '.');
   box.append(ol, foot);
-  // Short check code from the data's SHA-256 (full hash on hover).
-  if (meta.sha256) {
-    const fp = document.createElement('p');
-    fp.className = 'oa-src-list-foot';
-    const code = document.createElement('code');
-    code.textContent = meta.sha256.slice(0, 8);
-    code.title = `Full SHA-256: ${meta.sha256}`;
-    fp.append('Check code of the daily data file: ', code, '. If even one reading changed, this code would change. Anyone can recheck it with pipeline/fingerprint.py.');
-    box.append(fp);
-  }
   return box;
 }
 
@@ -99,7 +95,7 @@ export function wireSources(floats, host) {
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-controls', 'oa-src-list');
     btn.innerHTML = 'All sources <span aria-hidden="true">▾</span>';
-    const list = serverList(meta);
+    const list = serverList();
     status.append(' ', btn);
     status.after(list);
     btn.addEventListener('click', () => {
@@ -121,25 +117,16 @@ export function wireSources(floats, host) {
       row.replaceChildren();
       if (!f) return;
 
-      const ride = document.createElement('button');
-      ride.type = 'button';
-      ride.className = 'oa-pill oa-src-ride';
-      ride.textContent = 'Ride it down ↓';
-      ride.addEventListener('click', () => openRideDown(f));
-
       const line = document.createElement('p');
       line.className = 'oa-src-line';
       line.append(`Source: ${used ? used.name : meta.source}`);
       if (f.dac) line.append(`, processed by ${DACS[f.dac] || f.dac.toUpperCase()}`);
       line.append('. ');
-      if (CHECKED[f.mode]) line.append(`${CHECKED[f.mode]} `);
-      // The official page first: Euro-Argo's record of the float (its
-      // launch, every dive, all charts and files).
-      const links = [ext(`https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`, 'Full official record (Euro-Argo)')];
-      links.push(ext(rawReadingsUrl(f), 'Raw measurements'));
-      if (f.file) links.push(ext(`https://data-argo.ifremer.fr/dac/${f.file}`, 'Original file'));
+      const links = [ext(rawReadingsUrl(f), 'Raw measurements')];
+      if (f.dac) links.push(ext(`https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/`, 'Data files'));
+      links.push(ext(`https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`, 'Fleet page'));
       links.forEach((a, i) => { if (i) line.append(' · '); line.append(a); });
-      row.append(ride, line);
+      row.append(line);
     }));
   }
 

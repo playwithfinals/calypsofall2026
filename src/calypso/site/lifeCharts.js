@@ -1,14 +1,14 @@
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { getFloatGraphs } from '../ask/wholeLife.functions';
-import { fillYears, keep, saveFloat } from './save.js';
+import { busy, calm, fillYears, keep, saveFloat } from './save.js';
 
 // The graphs of every dive the picked float has made, or of one year of them,
 // and a small table above them. The server reads the dives from Argo and draws
 // the graphs (ask/floatFiles.server.ts). Here each is an ordinary picture: it
-// can be opened large, or saved as PNG or SVG.
+// can be opened large, or saved (PNG).
 
-const month = (t) => new Date(t).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const month = (t) => new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const num = (v, digits = 2) => (v === null ? '–' : v.toFixed(digits).replace('-', '−'));
 
 function depthRows(rows) {
@@ -64,9 +64,11 @@ export function wireLifeCharts(sheet, floats) {
     const mine = ++turn;
     const year = Number(years.value) || null;
     clear();
-    hint.textContent = 'Reading them from Argo… (a few seconds, up to half a minute for the biggest files)';
+    hint.textContent = 'Drawing the graphs. This takes a few seconds.';
+    busy(hint);
     const life = await getFloatGraphs({ data: { wmo: f.wmo, dac: f.dac, year } }).catch(() => null);
     if (mine !== turn) return;
+    calm(hint);
     if (!life) {
       hint.textContent = 'Couldn’t read this float’s dives from Argo. ';
       const again = document.createElement('button');
@@ -86,33 +88,28 @@ export function wireLifeCharts(sheet, floats) {
       urls.push(url);
       const fig = document.createElement('figure');
       fig.dataset.name = `calypso-argo-${f.wmo}${year ? `-${year}` : ''}-${g.title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-      fig.innerHTML = '<button type="button" class="oa-life-pic" title="Larger or smaller"><img decoding="async"></button><figcaption><span></span><button type="button" data-save="png">Save PNG</button><button type="button" data-save="svg">Save SVG</button></figcaption>';
+      fig.innerHTML = '<button type="button" class="oa-life-pic" title="Larger or smaller"><img decoding="async"></button><figcaption><span></span><button type="button" data-save>Save this graph</button></figcaption>';
       Object.assign(fig.querySelector('img'), { src: url, alt: `${g.title}, float ${f.wmo}` });
       fig.querySelector('span').textContent = g.caption;
       grid.append(fig);
     }
-    const a = document.createElement('a');
-    a.href = `https://data-argo.ifremer.fr/dac/${life.file}`;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.textContent = 'one Argo file ↗';
-    foot.append(`Worked out from ${life.readings.toLocaleString('en-US')} readings in `, a, ', only those flagged good or probably good. Density is computed with TEOS-10, the international standard. Nothing is filled in where readings are more than 150 dbar apart.', life.down ? ` ${life.down} of the dives ${life.down === 1 ? 'was' : 'were'} measured on the way down, because ${life.down === 1 ? 'it has' : 'they have'} no good readings from the way up.` : '');
+    foot.append(`Worked out from ${life.readings.toLocaleString('en-US')} readings in Argo’s files, only those flagged good or probably good. Density is computed with TEOS-10, the international standard. Between readings, and between dives a few weeks apart, colours are joined in a straight line; longer gaps stay grey.`, life.down ? ` ${life.down} of the dives ${life.down === 1 ? 'was' : 'were'} measured on the way down, because ${life.down === 1 ? 'it has' : 'they have'} no good readings from the way up.` : '');
   }
 
-  const lock = (on) => sheet.tools.querySelectorAll('[data-type]').forEach((b) => { b.disabled = on; });
+  const lock = (on) => sheet.tools.querySelectorAll('[data-type]').forEach((b) => { b.disabled = on; if (!on) calm(b); });
   const onSave = async (e) => {
     const b = e.target.closest('[data-type]');
     if (!b) return;
     const f = float;
     lock(true);
+    busy(b);
     await saveFloat(f, b.dataset.type, years.value, (t) => { if (f === float) said.textContent = t; });
     if (f === float) lock(false);
   };
   const onGraph = async (e) => {
     const fig = e.target.closest('figure');
     const img = fig?.querySelector('img');
-    const type = e.target.dataset.save;
-    if (type) keep(type === 'svg' ? await (await fetch(img.src)).blob() : await toPng(img), `${fig.dataset.name}.${type}`);
+    if (e.target.matches('[data-save]')) keep(await toPng(img), `${fig.dataset.name}.png`);
     else if (e.target.closest('.oa-life-pic')) fig.classList.toggle('is-large');
   };
   years.addEventListener('change', show);
@@ -124,10 +121,11 @@ export function wireLifeCharts(sheet, floats) {
     turn++;
     sheet.allDives = false;
     clear();
+    calm(hint);
+    lock(false);
     if (!float) return;
     fillYears(years, float);
-    lock(false);
     show();
   });
-  return () => { turn++; stop(); clear(); };
+  return () => { turn++; stop(); clear(); calm(hint); lock(false); };
 }

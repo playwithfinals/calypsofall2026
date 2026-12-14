@@ -36,7 +36,7 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 
 | Feature | Without any setup | What turns on the extra |
 |---|---|---|
-| Map of 100 floats with their newest dives, data page with a sortable table and downloads (PDF report, CSV), a pop-up for each float with its numbers, graphs of every dive or one year (saved as PNG or SVG), currents, drift replay, Fig. 1 | ✅ works | nothing needed |
+| Map of 100 floats with their newest dives, data page with a list of the floats and downloads (PDF report, CSV), a pop-up for each float with its numbers, graphs of every dive or one year (saved as PNG), ocean depths, drift replay, Fig. 1 | ✅ works | nothing needed |
 | Note under each float | ✅ written by simple built-in rules | nothing needed |
 | "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
 | Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
@@ -84,6 +84,41 @@ python pipeline/fingerprint.py              # checks the data still matches it
 pip install -r pipeline/requirements.txt
 python pipeline/make_figures.py             # redraws Figs. 2-4 in public/figures/
 ```
+
+---
+
+## How the data is handled
+
+**Which dives.** Only complete ones: they start within 10 dbar of the surface, reach at least
+1,900 dbar and have no gap over 150. Floats with an estimated position are left out, and so is
+any dive whose top salinity reading is more than 0.5 off the water just below, because so close
+to the surface the sensor can be half in the air. The 100 floats were picked by chance, whatever
+their position, so where Argo has many floats the map does too.
+
+**Which readings.** As in Argo's [guide to its files](https://argo.ucsd.edu/data/how-to-use-argo-files/):
+corrected values wherever a dive has them, and only readings flagged good (1) or probably good (2).
+Most dives here are days old, so they have had the automatic checks but not the expert review that
+comes a year or two later. For research on small changes, Argo advises waiting for the reviewed files.
+
+**Where it comes from.** Dives from the Argo GDAC or its S3 copy, past positions from Ifremer's
+ERDDAP. When someone opens the page, the server asks which of the floats have surfaced since the
+last copy and reads those from Argo; it asks again before every download. A short check code saved
+with the data shows later whether a single number has changed. Sea depths are from
+[Natural Earth](https://www.naturalearthdata.com/), in steps at 200, 2,000, 4,000 and 6,000 metres.
+
+**The graphs.** The same seven as [Euro-Argo Fleet Monitoring](https://fleetmonitoring.euro-argo.eu/),
+for every dive or one year. Ranges and counts use every good reading. The lines use one real
+reading, never an average, for every 5 dbar near the surface and every 20 deep down, plus each
+dive's highest and lowest values. Between two readings a section is filled in along a straight
+line, unless they are more than 150 dbar apart. Density is potential density from
+[TEOS-10](https://www.teos-10.org/). The mixed layer ends where the water is 0.03 kg/m³ denser than
+at 10 dbar ([de Boyer Montégut et al. 2004](https://doi.org/10.1029/2004JC002378)); the dive
+picture in a float's pop-up uses that paper's temperature rule instead, 0.2 °C off the 10 dbar value. There are no
+rainbow colours, because they make edges appear where the water has none
+([Thyng et al. 2016](https://doi.org/10.5670/oceanog.2016.66)).
+
+**What it can't show.** Shallow seas are missing, because a float can't make a full dive there, and
+so is water under ice, where it can't come up.
 
 ---
 

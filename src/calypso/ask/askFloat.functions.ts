@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { needsReview, validateAskInput } from "./askValidation";
+import { hasBadWords, KEEP_IT_KIND, needsReview, validateAskInput } from "./askValidation";
 import { askAboutFloat } from "./askFloat.server";
 import { askLimitError, clientKey } from "./rateLimit.server";
 
@@ -18,6 +18,7 @@ export const requestFloatAnswer = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const request = getRequest();
+    if (hasBadWords(data.question)) return { error: KEEP_IT_KIND };
     // Reject excess attempts before fetching float data or calling the model.
     const limitError = askLimitError(clientKey(request), data.session);
     if (limitError) return { error: limitError };

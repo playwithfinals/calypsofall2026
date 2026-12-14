@@ -1,7 +1,8 @@
 // Starts everything on the home page (markup is in src/routes/index.tsx).
 // Returns a cleanup function that removes listeners and timers.
 import { createInfoPanel } from './render/panel.js';
-import { startMap, withData } from './site/mapView.js';
+import { withData } from './site/floats.js';
+import { startMap } from './site/mapView.js';
 import { wireThresholdNav } from './site/threshold.js';
 import { createFloatSheet } from './site/floatSheet.js';
 import { createLiteYoutube } from './site/liteYoutube.js';

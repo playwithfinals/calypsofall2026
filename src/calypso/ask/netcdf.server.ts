@@ -62,6 +62,9 @@ export function readNetcdf(buf: ArrayBuffer): NcFile {
     u32(); // vsize
     const begin = version === 1 ? u32() : Number(((o += 8), v.getBigUint64(o - 8)));
     const shape = ids.map((d) => dims[d]!.len);
+    // A download that broke off would look like a float without that measurement.
+    if (shape[0] !== 0 && begin + shape.reduce((a, b) => a * b, 1) * SIZE[type] > buf.byteLength)
+      throw new Error("the NetCDF file is cut short");
     vars.set(vname, { name: vname, shape, type, begin, record: shape[0] === 0 });
   }
 

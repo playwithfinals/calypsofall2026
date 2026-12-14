@@ -87,14 +87,20 @@
 
 :root {
   --radius: 0.625rem;
+  /* The hero, the maps and the data page all start and end at the same place. */
+  --oa-wide: min(1560px, 100vw - 2 * max(24px, 13vw - 62px));
+  /* Text grows a little with the window too. */
+  --oa-body: clamp(17px, calc(15.4px + 0.3vw), 21.5px);
   /* calypso palette: paper, ink, shelf water, one warm accent, and the
      cold/warm ends of the real temperature gradient. */
-  --oa-paper: oklch(0.986 0.017 94);
-  --oa-ink: oklch(0.327 0.046 190.7);
-  --oa-water: oklch(0.831 0.043 207.6);
+  --oa-paper: #fffaf0;
+  --oa-ink: #0c4148;
+  --oa-water: #9fd3d1;
   --oa-accent: oklch(0.718 0.133 59.7);
   --oa-warm: oklch(0.682 0.145 40.2);
-  --oa-cold: oklch(0.517 0.089 237.7);
+  --oa-cold: #117a8b;
+  /* Small marks: arrows, bullets, the line beside a quote. */
+  --oa-quiet: color-mix(in srgb, var(--oa-ink) 60%, var(--oa-paper));
 
   --background: var(--oa-paper);
   --foreground: var(--oa-ink);

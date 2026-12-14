@@ -1,62 +1,102 @@
-import { fillYears, saveFloat } from './save.js';
+import { draw, rise } from './divePicture.js';
+import { busy, calm, saveFloat } from './save.js';
+import { dayText } from './times.js';
+import { closeRideDown, openRideDown } from './rideDown.js';
 
-// The pop-up on the data page that asks which file you want for a float: the
-// report or its readings, from all its dives or one year. Labs get a link to
-// Argo's own file, so nothing of ours stands between them and the data.
-export function wireDownload() {
-  const box = document.createElement('dialog');
-  box.className = 'oa-save';
-  box.setAttribute('aria-labelledby', 'oa-save-title');
-  box.innerHTML = `
-    <button type="button" class="oa-panel-close" aria-label="Close">×</button>
-    <h2 id="oa-save-title"></h2>
-    <select aria-label="Which dives"></select>
-    <div class="oa-save-types">
-      <button type="button" data-type="pdf"><b>PDF</b><span>A report on all these dives, to read</span></button>
-      <button type="button" data-type="csv"><b>CSV</b><span></span></button>
-    </div>
-    <p class="oa-save-note" aria-live="polite"></p>
-    <p class="oa-save-lab">For a lab or a paper, use <a target="_blank" rel="noopener">Argo’s original file</a> (NetCDF): every dive, with Argo’s own quality flags and error estimates.</p>`;
-  document.body.appendChild(box);
-  const years = box.querySelector('select');
-  const note = box.querySelector('.oa-save-note');
+// Beside the list on the data page: the picked float's newest dive, drawn as
+// its temperature going down into the water, and what you can take from it: the
+// report, its numbers, or a look at Argo's own page. Before anyone picks, only
+// a line saying what to do.
+
+const DIVE_SAYS = 'Its newest dive. Left is colder water, right is warmer.';
+
+// The picture with its caption. `show(f)` draws its newest dive, or nothing when f is null.
+function divePicture() {
+  const el = document.createElement('figure');
+  el.innerHTML = `<div class="oa-dive-water"></div><figcaption>${DIVE_SAYS} <button type="button" class="oa-ride-open">Ride it down ↓</button></figcaption>`;
+  const box = el.firstChild;
   let float = null;
+  el.querySelector('button').addEventListener('click', () => { still(); openRideDown(float); });
+  let shown = null;
+  let still = () => {}; // stops the float on its way up
+  return {
+    el,
+    show(f) {
+      float = f;
+      const dived = f ? `${f.wmo} ${f.time}` : '';
+      if (dived === shown) return;
+      shown = dived;
+      still();
+      box.innerHTML = f ? draw(f).svg : '';
+      still = f ? rise(box.firstChild) : () => {};
+    },
+    dispose: () => { still(); closeRideDown(); },
+  };
+}
+
+export function wireDownload(box) {
+  box.innerHTML = `
+    <div class="oa-take-what">
+      <h2></h2>
+      <p class="oa-take-where"></p>
+      <div class="oa-save-types">
+        <button type="button" data-type="pdf"><b>Report</b><span>All its dives in a short paper with graphs (PDF)</span></button>
+        <button type="button" data-type="csv"><b>Data</b><span>Every reading of its newest dive, for Excel or Google Sheets (CSV)</span></button>
+        <a target="_blank" rel="noopener"><b>Argo’s page</b><span>The official record, with all the original files</span></a>
+      </div>
+      <p class="oa-save-note" aria-live="polite"></p>
+    </div>`;
+  const picture = divePicture();
+  box.prepend(picture.el);
+  const note = box.querySelector('.oa-save-note');
+  let float; // not yet known; null when none is picked
   let turn = 0; // a slow download must not hold up the next float
 
-  const describe = () => {
-    box.querySelector('[data-type=csv] span').textContent = `One dive: every reading of ${years.value ? `its last in ${years.value}` : 'its newest'}, for Excel or code`;
-    note.textContent = '';
-  };
+  const lock = (on) => box.querySelectorAll('[data-type]').forEach((b) => { b.disabled = on; if (!on) calm(b); });
 
-  const lock = (on) => box.querySelectorAll('[data-type], select').forEach((b) => { b.disabled = on; });
-  async function save(type) {
+  async function save(b) {
     const mine = turn;
     lock(true);
-    await saveFloat(float, type, years.value, (t) => { if (mine === turn) note.textContent = t; });
+    busy(b);
+    await saveFloat(float, b.dataset.type, null, (t) => { if (mine === turn) note.textContent = t; });
     if (mine === turn) lock(false);
   }
-
-  box.addEventListener('click', (e) => {
+  const onClick = (e) => {
     const b = e.target.closest('button');
-    // A click on the dark area around the pop-up lands on the dialog itself.
-    if (e.target === box || b?.className === 'oa-panel-close') box.close();
-    else if (b) save(b.dataset.type);
-  });
-  years.addEventListener('change', describe);
+    if (b?.dataset.type) save(b);
+  };
+  box.addEventListener('click', onClick);
 
   return {
-    open(f) {
-      float = f;
-      turn++;
-      lock(false);
-      const full = document.fullscreenElement || document.webkitFullscreenElement;
-      (full || document.body).appendChild(box);
-      box.querySelector('h2').textContent = `Download float ${f.wmo}`;
-      box.querySelector('.oa-save-lab a').href = `https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/${f.wmo}_prof.nc`;
-      fillYears(years, f);
-      describe();
-      box.showModal();
+    // `f` is null when no float is picked.
+    show(f) {
+      box.classList.toggle('is-empty', !f);
+      if (!f) {
+        if (float === null) return;
+        float = null;
+        turn++;
+        lock(false);
+        picture.show(null);
+        box.querySelector('h2').textContent = 'Choose a float';
+        box.querySelector('.oa-take-where').textContent = 'Click one in the list or on the map to see its dive and its files.';
+        return;
+      }
+      if (f !== float) {
+        float = f;
+        turn++;
+        lock(false);
+        box.querySelector('h2').textContent = `Float ${f.wmo}`;
+        box.querySelector('.oa-save-types a').href = `https://fleetmonitoring.euro-argo.eu/float/${f.wmo}`;
+        note.textContent = '';
+      }
+      box.querySelector('.oa-take-where').textContent = `${f.seas?.[0] ? `${f.seas[0]}, came` : 'Came'} up on ${dayText(f.time)}`;
+      picture.show(f);
     },
-    dispose: () => box.remove(),
+    dispose() {
+      picture.dispose();
+      lock(false);
+      box.removeEventListener('click', onClick);
+      box.replaceChildren();
+    },
   };
 }

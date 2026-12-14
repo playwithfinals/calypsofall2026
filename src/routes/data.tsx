@@ -2,6 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { MapWindow } from "@/calypso/MapParts";
+import { Footer } from "@/calypso/Footer";
 import { bootDataPage } from "@/calypso/site/dataPage";
 
 const TITLE = "Download data: calypso";
@@ -25,74 +26,81 @@ export const Route = createFileRoute("/data")({
 });
 
 function DataPage() {
-  // The map and the table are DOM modules, like the rest of the site.
+  // The map, the list and the card are DOM modules, like the rest of the site.
   useEffect(() => bootDataPage(), []);
 
   return (
     <main className="oa-data-page">
       <nav className="oa-topnav oa-topnav-visible" aria-label="Site">
-        <Link className="oa-data-back" to="/">
-          <span aria-hidden="true">&#8592;</span> <em>calypso</em>
+        <Link className="oa-topnav-brand" to="/">
+          <em>calypso</em>
         </Link>
+        <div className="oa-topnav-links">
+          <Link to="/">Home</Link>
+        </div>
       </nav>
 
       <section className="oa-section oa-atlas-section">
         <div className="oa-atlas-head">
           <span className="oa-eyebrow">THE DATA</span>
-          <h1>Download the data</h1>
-          <p>
-            Pick a float on the map or in the table. You get a report with its graphs (PDF) or its
-            readings (CSV), made from Argo&rsquo;s newest data the moment you ask.
-          </p>
+          <h1>Take some ocean home</h1>
+          <p>Pick a float, then download a report about it or its readings.</p>
         </div>
+
         <MapWindow />
 
-        <div id="oa-data" className="oa-data">
-          <div className="oa-data-tools">
-            <input
-              type="search"
-              placeholder="Find a float by number"
-              aria-label="Find a float by number"
-            />
-            <button type="button" className="oa-pill oa-data-all" disabled>
-              Save the whole table (CSV)
-            </button>
+        {/* The floats in a list, and beside it the picked one with what
+            you can take (site/download.js). */}
+        <div className="oa-pick">
+          <div className="oa-pick-list">
+            <form id="oa-find" className="oa-find" role="search">
+              <input
+                type="search"
+                placeholder="Search a sea or a number"
+                aria-label="Find floats by sea, ocean or float number"
+                autoComplete="off"
+                enterKeyHint="search"
+              />
+              <p id="oa-found" aria-live="polite"></p>
+            </form>
+            <ul id="oa-list" aria-label="The floats, newest dive first"></ul>
           </div>
-          <table>
-            <thead></thead>
-            <tbody></tbody>
-          </table>
-          <button type="button" className="oa-pill oa-data-more" hidden></button>
-          <p className="oa-data-none" hidden>
-            No float matches that.
-          </p>
+          <div id="oa-take" className="oa-take"></div>
+        </div>
+
+        <div className="oa-data">
+          <details className="oa-fold">
+            <summary>New to this? Draw your first ocean graph</summary>
+            <ol>
+              <li>Pick a float above and save its data (CSV).</li>
+              <li>
+                Open the file in Google Sheets or Excel. The first lines start with # and say what
+                everything means. Your data starts below them.
+              </li>
+              <li>
+                Select the first two columns, pressure and temperature, and insert a scatter chart.
+              </li>
+              <li>
+                Left is the surface, right is the deep: 1 dbar is about 1 metre. Where the
+                temperature changes fastest is called the thermocline.
+              </li>
+              <li>
+                Now do the same with a float near the equator and one near Iceland. What is
+                different, and where do they start to look alike?
+              </li>
+            </ol>
+          </details>
+
           <p className="oa-data-foot">
-            Each line is a float&rsquo;s newest complete dive. The small curves are its temperature
-            from the surface (left) to about 2,000 metres (right), all on one scale from &minus;2 to
-            32 &deg;C. Made for learning and exploring, not for navigation, safety or any decision
-            where someone could get hurt. Data from the{" "}
+            Not for navigation or safety. Data from{" "}
             <a href="https://doi.org/10.17882/42182" target="_blank" rel="noopener">
-              Argo GDAC
+              Argo
             </a>
-            , collected and made freely available by the International Argo Program and the national
-            programs that contribute to it.
+            , free for everyone.
           </p>
         </div>
       </section>
-
-      {/* The picked float and its download button (site/dataPage.js). */}
-      <div>
-        <div id="oa-picked" className="oa-picked" role="status" hidden>
-          <b></b>
-          <span></span>
-          <button type="button" className="oa-pill oa-pill-solid">
-            Download
-          </button>
-          <button type="button" className="oa-panel-close" aria-label="Close">
-            &times;
-          </button>
-        </div>
-      </div>
+      <Footer />
     </main>
   );
 }

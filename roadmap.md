@@ -66,7 +66,7 @@
 - [x] Code link on the site (GitHub)
 - [x] Paper link on the site (public/calypso-paper.pdf)
 - [x] Download button, top right: the data as PDF, CSV or Excel
-- [x] Seven graphs of every dive under the picked float and in its PDF; average currents on the map; TXT download
+- [x] Seven graphs of every dive under the picked float and in its PDF; ocean depths on the map; TXT download
 - [x] Data page: the same map, a table to sort and filter, and a pop-up that asks which file; newest dives fetched before every download
 - [x] Audit: no made-up curves, estimated positions or out-of-water readings
 - [x] Date button, top right: where today's 100 floats were in any earlier month

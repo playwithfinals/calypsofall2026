@@ -1,3 +1,5 @@
+import { keep } from './save.js';
+import { figureToPng } from './saveFigure.js';
 import { valueAt } from './profileFeatures.js';
 
 // Fig. 1, the ten day cycle, as a moving diagram. Drawn for this page in
@@ -397,10 +399,22 @@ export function wireCycleAnim(host) {
   const caption = host.closest('figure')?.querySelector('figcaption');
   if (caption) caption.prepend(toggle); else host.appendChild(toggle);
 
+  // The whole figure as a picture: the still frame with the curves drawn.
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'oa-f1-save';
+  save.textContent = 'Save this figure';
+  save.addEventListener('click', async () => {
+    const png = await figureToPng(svg, () => { draw(0.85); return () => draw(pos); }).catch(() => null);
+    if (png) keep(png, 'calypso-argo-cycle.png');
+    else save.textContent = 'Couldn’t save the figure. Try again';
+  });
+  caption?.append(' ', save);
+
   const io = visible ? null : new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); });
   io?.observe(svg);
   draw(pos);
   sync();
 
-  return () => { stop(); io?.disconnect(); toggle.remove(); host.replaceChildren(); };
+  return () => { stop(); io?.disconnect(); toggle.remove(); save.remove(); host.replaceChildren(); };
 }

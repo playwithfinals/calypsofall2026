@@ -4,7 +4,7 @@
 // now and then and comes back up. Only drawn while the waves are on screen.
 
 // Outline and ribs, on a 24 by 24 square.
-const SCALLOP = ['M9.6 19.2C5 17.4 2 13.6 2 9.8 2 7.6 4 6.3 5.8 7.1 6 4.7 8.4 3.5 10 4.8c.9-1.7 3.1-1.7 4 0 1.6-1.3 4-.1 4.2 2.3C20 6.3 22 7.6 22 9.8c0 3.8-3 7.6-7.6 9.4l.8 1.9q-3.2 1.1-6.4 0Z', 'M12 17.5V8.5M9.6 17 7 10.5M14.4 17 17 10.5'];
+export const SCALLOP = ['M9.6 19.2C5 17.4 2 13.6 2 9.8 2 7.6 4 6.3 5.8 7.1 6 4.7 8.4 3.5 10 4.8c.9-1.7 3.1-1.7 4 0 1.6-1.3 4-.1 4.2 2.3C20 6.3 22 7.6 22 9.8c0 3.8-3 7.6-7.6 9.4l.8 1.9q-3.2 1.1-6.4 0Z', 'M12 17.5V8.5M9.6 17 7 10.5M14.4 17 17 10.5'];
 const SNAIL = ['M21.5 12.2c0 5-4 8.3-9 8.3H4.2c-1.7 0-2.2-1.7-1.2-2.9A9.5 9.5 0 1 1 21.5 12.2Z', 'M16.8 12.8a4.7 4.7 0 1 1-4.7-4.9 3 3 0 0 1 .6 5.7'];
 const STAR = ['M10.3 3.7q1.7-2.6 3.4 0l1.9 4 4.4.6q3 .9 1 3.2l-3.2 3.1.8 4.4q0 3.1-2.8 1.9L12 18.8l-3.8 2.1q-2.8 1.2-2.8-1.9l.8-4.4L3 11.5Q1 9.2 4 8.3l4.4-.6Z', 'M12 8.2v.1M8.6 11v.1M15.4 11v.1M10 15v.1M14 15v.1'];
 const TURRET = ['M10.7 3.1q1.3-1.7 2.6 0C14.8 7.5 18.5 11.5 18.5 16c0 3.5-2.9 6-6.5 6s-6.5-2.5-6.5-6c0-4.5 3.7-8.5 5.2-12.9Z', 'M9.3 8.5q2.7 1.5 5.4 0M7.2 13q4.8 2.5 9.6 0'];
@@ -12,7 +12,7 @@ const SHELLS = [SCALLOP, SNAIL, STAR, TURRET];
 // Fill and line: blush, cream, peach, lilac, so a shape isn't always one colour.
 const COLOURS = [['#f3dcd5', '#b98f86'], ['#f6ead2', '#b89c70'], ['#f3d9c0', '#ba9070'], ['#e2dce8', '#9a90ab'], ['#faf3e8', '#b3a08e']];
 // The float, in the colours and parts of the one in Fig. 1.
-const FLOAT = '<path d="M12 7V1" stroke="#004860" stroke-width=".8" stroke-linecap="round"/><rect x="10.2" y="6.5" width="3.6" height="17" rx="1.7" fill="#2b6f88" stroke="#004860" stroke-width=".6"/><rect x="9" y="8.5" width="6" height="2.6" rx=".7" fill="#d7e3e8" stroke="#004860" stroke-width=".6"/>';
+export const FLOAT = '<path d="M12 7V1" stroke="#004860" stroke-width=".8" stroke-linecap="round"/><rect x="10.2" y="6.5" width="3.6" height="17" rx="1.7" fill="#2b6f88" stroke="#004860" stroke-width=".6"/><rect x="9" y="8.5" width="6" height="2.6" rx=".7" fill="#d7e3e8" stroke="#004860" stroke-width=".6"/>';
 const REACH = 140; // px from the pointer
 
 // How far under the float is, 0 to 1: up for 11 seconds, then down and back.
@@ -27,11 +27,11 @@ export function wireShells(sea) {
   sea.appendChild(layer);
 
   let { width, height } = sea.getBoundingClientRect();
-  const many = Math.max(5, Math.min(11, Math.round(width / 130)));
+  const many = Math.max(8, Math.min(20, Math.round(width / 80)));
   const shells = Array.from({ length: many }, (_, i) => {
     const el = document.createElement('div');
     const float = i === Math.floor(many * 0.7);
-    const size = float ? 46 : 20 + ((i * 7) % 5) * 2;
+    const size = float ? 46 : 16 + ((i * 7) % 5) * 3;
     const [outline, ribs] = SHELLS[i % SHELLS.length];
     const [fill, line] = COLOURS[i % COLOURS.length];
     if (float) el.className = 'oa-tiny-float';
