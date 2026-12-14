@@ -99,14 +99,14 @@ export function wireLifeCharts(sheet, floats) {
     foot.append(`Worked out from ${life.readings.toLocaleString('en-US')} readings in `, a, ', only those flagged good or probably good. Density is computed with TEOS-10, the international standard. Nothing is filled in where readings are more than 150 dbar apart.', life.down ? ` ${life.down} of the dives ${life.down === 1 ? 'was' : 'were'} measured on the way down, because ${life.down === 1 ? 'it has' : 'they have'} no good readings from the way up.` : '');
   }
 
+  const lock = (on) => sheet.tools.querySelectorAll('[data-type]').forEach((b) => { b.disabled = on; });
   const onSave = async (e) => {
     const b = e.target.closest('[data-type]');
     if (!b) return;
     const f = float;
-    const buttons = sheet.tools.querySelectorAll('[data-type]');
-    buttons.forEach((x) => { x.disabled = true; });
+    lock(true);
     await saveFloat(f, b.dataset.type, years.value, (t) => { if (f === float) said.textContent = t; });
-    buttons.forEach((x) => { x.disabled = false; });
+    if (f === float) lock(false);
   };
   const onGraph = async (e) => {
     const fig = e.target.closest('figure');
@@ -126,6 +126,7 @@ export function wireLifeCharts(sheet, floats) {
     clear();
     if (!float) return;
     fillYears(years, float);
+    lock(false);
     show();
   });
   return () => { turn++; stop(); clear(); };

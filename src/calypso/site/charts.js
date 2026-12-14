@@ -10,12 +10,15 @@
 // { text, x, y, size, anchor?, turn? }. `box` cuts the lines off at the axes.
 
 const INK = '#143f42';
+// cmocean's thermal, haline and dense; for the dives its deep, without the
+// palest part, which can't be seen on white.
 const SCALES = {
   t: ['#042333', '#082e54', '#19337c', '#39339e', '#563b9c', '#6d4694', '#83508f', '#995889', '#b15f82', '#c96775', '#df7064', '#f07f50', '#f99341', '#fcac3c', '#f9c641', '#f2e14d', '#e8fa5b'],
   s: ['#2a186c', '#2e1d93', '#2034a2', '#0f4a98', '#0f5b90', '#1c6a8c', '#297789', '#338588', '#3c9387', '#44a284', '#50b07e', '#61bf74', '#7acb67', '#9ed65c', '#c4dd65', '#e3e67e', '#fdef9a'],
   d: ['#e6f1f1', '#cbe4e8', '#b1d6e3', '#9ac8e2', '#86b9e3', '#79a9e4', '#7397e4', '#7584df', '#7871d5', '#795ec5', '#784db2', '#753c9c', '#6e2d84', '#65216a', '#591750', '#481237', '#360e24'],
-  dive: ['#440154', '#481668', '#482979', '#443b84', '#3e4c8a', '#365c8d', '#2f6b8e', '#29798e', '#24868e', '#1f948c', '#1fa287', '#29af7f', '#3fbc73', '#5cc863', '#7fd34e', '#a2da37', '#cae11f'],
+  dive: ['#66c2a4', '#58b3a4', '#50a4a2', '#4a959f', '#45869c', '#417799', '#3e6896', '#3e5992', '#414887', '#403b71', '#3a3058', '#322541', '#281a2c'],
 };
+const NEWEST = '#e66a54'; // the newest dive, on top of the others (from cmocean's matter)
 const NAMES = {
   t: { name: 'Temperature', axis: 'temperature (°C)', unit: '°C', edge: 1 },
   s: { name: 'Salinity', axis: 'practical salinity (psu)', unit: 'psu', edge: 1 },
@@ -153,7 +156,8 @@ function everyDive(dives, xy, box) {
       before = d.p[i];
     }
     lines.push(line);
-    return { lines: lines.filter((l) => l.length > 3).map((l) => simplify(l).map(round)), stroke: colour('dive', (n - first) / (last - first || 1)), width: 0.7, box };
+    const newest = n === last;
+    return { lines: lines.filter((l) => l.length > 3).map((l) => simplify(l).map(round)), stroke: newest ? NEWEST : colour('dive', (n - first) / (last - first || 1)), width: newest ? 1.6 : 0.7, box };
   }).filter((x) => x.lines.length);
 }
 
@@ -291,7 +295,7 @@ function overlaid(life, key) {
   const y = pressureAxis(box, deepestOf(dives));
   return {
     title: `${name}, every dive`,
-    caption: `One line per dive, dark for the first, yellow-green for the latest.${offAxis(life[key])}`,
+    caption: `One line per dive, from green (first) to dark (latest). Coral: the last one.${offAxis(life[key])}`,
     w: W, h: H,
     items: [...everyDive(dives, (d, i) => (d[key][i] === null ? null : [x.to(d[key][i]), y.to(d.p[i])]), box), ...frame(box, x, y), ...diveBar(box, dives)],
   };
@@ -304,7 +308,7 @@ function temperatureSalinity(life) {
   const up = valueAxis([box[3], 0, box[1], 0], t, NAMES.t.axis); // warm at the top
   return {
     title: 'Temperature and salinity',
-    caption: `Each kind of seawater has its own place on this graph. One line per dive.${offAxis(s)}`,
+    caption: `Each kind of seawater has its own place on this graph. One line per dive, from green (first) to dark (latest). Coral: the last one.${offAxis(s)}`,
     w: W, h: H,
     items: [...everyDive(dives, (d, i) => (d.s[i] === null ? null : [x.to(d.s[i]), up.to(d.t[i])]), box), ...frame(box, x, up), ...diveBar(box, dives)],
   };
@@ -314,6 +318,23 @@ function temperatureSalinity(life) {
 export function lifeCharts(life) {
   const has = ['t', 's', 'd'].filter((k) => life[k]);
   return [...(life.s ? [temperatureSalinity(life)] : []), ...has.map((k) => section(life, k)), ...has.map((k) => overlaid(life, k))];
+}
+
+// For newcomers: one dive, from the top down, with depth instead of pressure.
+export function oneDive(dive, key) {
+  const v = dive[key].filter((x) => x !== null);
+  if (v.length < 2) return null;
+  const { name, unit } = { t: { name: 'How warm', unit: '°C' }, s: { name: 'How salty', unit: 'g of salt per kg of water, about' } }[key];
+  const box = [62, 14, W - 20, H - 42];
+  const x = valueAxis(box, { from: Math.min(...v), to: Math.max(...v) }, unit);
+  const y = { ...pressureAxis(box, dive.p.at(-1)), name: 'metres down, about' };
+  const drawn = everyDive([dive], (d, i) => (d[key][i] === null ? null : [x.to(d[key][i]), y.to(d.p[i])]), box);
+  return {
+    title: `${name} the water is on the way down`,
+    caption: `Read it from the top: ${(v[0] / 1000).toFixed(1)} near the surface, ${(v.at(-1) / 1000).toFixed(1)} at the deepest reading.`,
+    w: W, h: H,
+    items: [...drawn.map((l) => ({ ...l, stroke: NEWEST, width: 2 })), ...frame(box, x, y)],
+  };
 }
 
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

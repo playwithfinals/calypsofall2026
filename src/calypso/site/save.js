@@ -21,12 +21,17 @@ export function fillYears(select, f) {
 // `say` gets a line about how it's going.
 export async function saveFloat(f, type, year, say) {
   say(type === 'pdf' ? 'Reading its dives from Argo and making the report…' : 'Reading its newest dive from Argo…');
+  const slow = setTimeout(() => say('Still reading. When Argo is busy this can take a minute…'), 8000);
   const name = `argo-${f.wmo}${year ? `-${year}` : ''}.${type}`;
   const res = await fetch(`/files/${name}?dac=${f.dac}`).catch(() => null);
+  clearTimeout(slow);
   if (res?.ok) {
     keep(await res.blob(), `calypso-${name}`);
     say(`Saved calypso-${name}.`);
   } else {
-    say(res?.status === 404 ? `This float has no good dives in ${year}.` : 'Couldn’t get the data from Argo. Try again in a moment.');
+    say({
+      404: `This float has no good dives${year ? ` in ${year}` : ''}.`,
+      429: 'That’s a lot of downloads at once. Wait a minute and try again.',
+    }[res?.status] ?? 'Couldn’t get the data from Argo. Try again in a moment.');
   }
 }

@@ -51,24 +51,26 @@ function DataPage() {
           <div className="oa-data-tools">
             <input
               type="search"
-              placeholder="Float number or data centre"
-              aria-label="Filter by float number or data centre"
+              placeholder="Find a float by number"
+              aria-label="Find a float by number"
             />
             <button type="button" className="oa-pill oa-data-all" disabled>
-              Save this table (CSV)
+              Save the whole table (CSV)
             </button>
           </div>
           <table>
             <thead></thead>
             <tbody></tbody>
           </table>
+          <button type="button" className="oa-pill oa-data-more" hidden></button>
           <p className="oa-data-none" hidden>
             No float matches that.
           </p>
           <p className="oa-data-foot">
             Each line is a float&rsquo;s newest complete dive. The small curves are its temperature
             from the surface (left) to about 2,000 metres (right), all on one scale from &minus;2 to
-            32 &deg;C. Pressure in dbar is about depth in metres. Data from the{" "}
+            32 &deg;C. Made for learning and exploring, not for navigation, safety or any decision
+            where someone could get hurt. Data from the{" "}
             <a href="https://doi.org/10.17882/42182" target="_blank" rel="noopener">
               Argo GDAC
             </a>

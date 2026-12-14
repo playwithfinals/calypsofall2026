@@ -6,6 +6,7 @@ export interface Drawing {
   items: Record<string, unknown>[];
 }
 export function lifeCharts(life: unknown): Drawing[];
+export function oneDive(dive: unknown, key: "t" | "s"): Drawing | null;
 export function toSvg(drawing: Drawing, whole?: { title: string; credit: string }): string;
 export function atDepths(dive: unknown, key: string, step: number, rows: number): (number | null)[];
 export function contour(

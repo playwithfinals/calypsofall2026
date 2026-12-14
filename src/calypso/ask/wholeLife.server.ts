@@ -36,6 +36,7 @@ type Water = { p: number; t: number | null; s: number | null; d: number | null }
 export type LifeDive = {
   cycle: number;
   time: string;
+  mode: string; // how far Argo has checked it: R, A or D
   p: number[];
   t: number[];
   s: (number | null)[];
@@ -306,6 +307,7 @@ export function parseWholeLife(
       dives.push({
         cycle: cycles[i]!,
         time,
+        mode: modes[i] ?? "",
         p: sent.map((r) => Math.round(r.p * 10)),
         t: sent.map((r) => milli(r.t)),
         s: sent.map((r) => (r.s === null ? null : milli(r.s))),

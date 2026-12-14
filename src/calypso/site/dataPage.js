@@ -1,7 +1,7 @@
 // The data page (markup: src/routes/data.tsx): the same map as the home page,
 // and under it a table of the floats on it. Click a heading to sort, type to
 // filter. Picking a float, on the map or in the table, brings up its download
-// button; the button above the table saves the table as it is shown.
+// button; the button above the table saves all its floats.
 import { effect } from '@preact/signals-core';
 import { selectedFloatId } from '../state/store.js';
 import { tempColor } from '../theme.js';
@@ -15,19 +15,19 @@ export const bootDataPage = () => withData(start);
 
 const number = (v, digits) => v.toFixed(digits).replace('-', '−');
 
+const date = (t, parts) => new Date(t).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC', ...parts });
+const side = (v, plus, minus) => `${Math.abs(v).toFixed(1)}° ${v < 0 ? minus : plus}`;
+
 // `value` is what to sort by and `text` what to show. `down` columns start with
-// the highest.
+// the highest. The saved table has more columns (onAll).
 const COLUMNS = [
   { key: 'wmo', name: 'Float', value: (f) => f.wmo, text: (f) => String(f.wmo) },
-  { key: 'launched', name: 'Deployed', down: true, value: (f) => f.launched ?? '', text: (f) => f.launched ?? '' },
-  { key: 'time', name: 'Came up (UTC)', down: true, value: (f) => f.time, text: (f) => f.time.slice(0, 16).replace('T', ' ') },
+  { key: 'lat', name: 'Where', down: true, value: (f) => f.lat, text: (f) => `${side(f.lat, 'N', 'S')}, ${side(f.lon, 'E', 'W')}` },
   { key: 'temp', name: 'Surface °C', down: true, value: (f) => f.surfaceTempC, text: (f) => number(f.surfaceTempC, 1) },
-  { key: 'lat', name: 'Latitude', down: true, value: (f) => f.lat, text: (f) => number(f.lat, 2) },
-  { key: 'lon', name: 'Longitude', value: (f) => f.lon, text: (f) => number(f.lon, 2) },
-  { key: 'deep', name: 'Deepest, dbar', down: true, value: (f) => f.maxDepthDbar, text: (f) => Math.round(f.maxDepthDbar).toLocaleString('en-US') },
-  { key: 'count', name: 'Readings', down: true, value: (f) => f.depthProfile.length, text: (f) => f.depthProfile.length.toLocaleString('en-US') },
-  { key: 'dac', name: 'Data centre', value: (f) => f.dac ?? '', text: (f) => f.dac ?? '' },
+  { key: 'time', name: 'Came up', down: true, value: (f) => f.time, text: (f) => date(f.time, { day: 'numeric' }) },
+  { key: 'launched', name: 'At sea since', down: true, value: (f) => f.launched ?? '', text: (f) => (f.launched ? date(f.launched) : '') },
 ];
+const FEW = 10; // rows shown before "Show all"
 const column = (key) => COLUMNS.find((c) => c.key === key);
 
 // The floats whose number or data centre has `query` in it, sorted by one
@@ -84,11 +84,13 @@ function start() {
   const body = root.querySelector('tbody');
   const find = root.querySelector('input');
   const all = root.querySelector('.oa-data-all');
+  const more = root.querySelector('.oa-data-more');
   const bar = document.getElementById('oa-picked');
   const home = bar.parentElement;
 
   let sort = { key: 'time', down: true };
   let shown = [];
+  let open = false; // all rows, or the first few
 
   const { floats, pick, hover, dispose } = startMap(() => render());
   const download = wireDownload();
@@ -102,7 +104,9 @@ function start() {
       if (th.dataset.col === sort.key) th.setAttribute('aria-sort', sort.down ? 'descending' : 'ascending');
       else th.removeAttribute('aria-sort');
     }
-    body.replaceChildren(...shown.map(row));
+    body.replaceChildren(...(open ? shown : shown.slice(0, FEW)).map(row));
+    more.hidden = shown.length <= FEW;
+    more.textContent = open ? 'Show fewer' : `Show all ${shown.length} floats`;
     markPicked();
     all.disabled = !shown.length;
     root.querySelector('.oa-data-none').hidden = !!shown.length || !floats.length;
@@ -135,7 +139,8 @@ function start() {
   };
   const onOver = (e) => hover(wmoAt(e));
   const onLeave = () => hover(null);
-  // The table as it is on the screen, in its order.
+  const onMore = () => { open = !open; render(); };
+  // Every float that matches, in the table's order, with more columns.
   const onAll = () => {
     const day = new Date().toISOString().slice(0, 10);
     keep(new Blob([toCsv({
@@ -143,6 +148,7 @@ function start() {
         `calypso: the newest complete dive of ${shown.length} Argo floats, ${day}`,
         'Data: Argo (2000). Argo float data and metadata from Global Data Assembly Centre (Argo GDAC). SEANOE. https://doi.org/10.17882/42182 License: CC BY 4.0',
         'These data were collected and made freely available by the International Argo Program and the national programs that contribute to it.',
+        'Made for learning and exploring, with no guarantee. Not for navigation, safety or any decision where someone could get hurt.',
         `Prepared by calypso: ${window.location.origin}`,
       ],
       columns: ['float', 'deployed', 'came_up_utc', 'surface_temperature_degC', 'latitude', 'longitude', 'deepest_dbar', 'readings', 'data_centre', 'argo_file'],
@@ -159,6 +165,7 @@ function start() {
   table.addEventListener('pointerleave', onLeave);
   find.addEventListener('input', render);
   all.addEventListener('click', onAll);
+  more.addEventListener('click', onMore);
   bar.addEventListener('click', onBar);
 
   if (floats.length) render();
@@ -179,6 +186,7 @@ function start() {
     table.removeEventListener('pointerleave', onLeave);
     find.removeEventListener('input', render);
     all.removeEventListener('click', onAll);
+    more.removeEventListener('click', onMore);
     bar.removeEventListener('click', onBar);
     download.dispose();
     dispose();

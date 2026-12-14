@@ -1,17 +1,23 @@
 // Small seashells on the waves at the top and bottom of the home page. They
 // drift and bob with the water; when the pointer comes near they tumble away
-// and settle back. Only drawn while the waves are on screen.
+// and settle back. Among them bobs one tiny Argo float, which sinks
+// now and then and comes back up. Only drawn while the waves are on screen.
 
 // Outline and ribs, on a 24 by 24 square.
-const SHELLS = [
-  // a scallop
-  ['M12 21C6.5 19.5 3 14.5 3 9.8 3 8 4.6 7 6.1 7.7 6.6 5.6 8.5 4.6 9.9 5.7c.9-1.8 3.3-1.8 4.2 0 1.4-1.1 3.3-.1 3.8 2C19.4 7 21 8 21 9.8c0 4.7-3.5 9.7-9 11.2Z', 'M12 20V6.5M11.6 20 8 8M12.4 20 16 8M11 19.5 5 10.5M13 19.5l6-9'],
-  // a moon snail
-  ['M20 12.5c0 4.5-3.6 7.5-8 7.5H5.2C3.6 20 3 18.600 4 17.400A8.500 8.500 0 1 1 20 12.500Z', 'M16.500 12.500a4.800 4.800 0 1 1-4.800-4.800 3.600 3.600 0 0 1 2.400 6.300 2.200 2.200 0 1 1-2.600-2.800'],
-  // a turret shell
-  ['M12 2c.9 4.500 5 10.500 5 15 0 2.800-2.200 5-5 5s-5-2.200-5-5C7 12.500 11.100 6.500 12 2Z', 'M10.700 7.200c.9.6 2 .5 2.900-.2M9.100 11.500c1.700 1.100 4.300.9 6-.4M7.500 15.900c2.600 1.600 6.500 1.300 9-.5'],
-];
+const SCALLOP = ['M9.6 19.2C5 17.4 2 13.6 2 9.8 2 7.6 4 6.3 5.8 7.1 6 4.7 8.4 3.5 10 4.8c.9-1.7 3.1-1.7 4 0 1.6-1.3 4-.1 4.2 2.3C20 6.3 22 7.6 22 9.8c0 3.8-3 7.6-7.6 9.4l.8 1.9q-3.2 1.1-6.4 0Z', 'M12 17.5V8.5M9.6 17 7 10.5M14.4 17 17 10.5'];
+const SNAIL = ['M21.5 12.2c0 5-4 8.3-9 8.3H4.2c-1.7 0-2.2-1.7-1.2-2.9A9.5 9.5 0 1 1 21.5 12.2Z', 'M16.8 12.8a4.7 4.7 0 1 1-4.7-4.9 3 3 0 0 1 .6 5.7'];
+const STAR = ['M10.3 3.7q1.7-2.6 3.4 0l1.9 4 4.4.6q3 .9 1 3.2l-3.2 3.1.8 4.4q0 3.1-2.8 1.9L12 18.8l-3.8 2.1q-2.8 1.2-2.8-1.9l.8-4.4L3 11.5Q1 9.2 4 8.3l4.4-.6Z', 'M12 8.2v.1M8.6 11v.1M15.4 11v.1M10 15v.1M14 15v.1'];
+const TURRET = ['M10.7 3.1q1.3-1.7 2.6 0C14.8 7.5 18.5 11.5 18.5 16c0 3.5-2.9 6-6.5 6s-6.5-2.5-6.5-6c0-4.5 3.7-8.5 5.2-12.9Z', 'M9.3 8.5q2.7 1.5 5.4 0M7.2 13q4.8 2.5 9.6 0'];
+const SHELLS = [SCALLOP, SNAIL, STAR, TURRET];
+// Fill and line: blush, cream, peach, lilac, so a shape isn't always one colour.
+const COLOURS = [['#f3dcd5', '#b98f86'], ['#f6ead2', '#b89c70'], ['#f3d9c0', '#ba9070'], ['#e2dce8', '#9a90ab'], ['#faf3e8', '#b3a08e']];
+// The float, in the colours and parts of the one in Fig. 1.
+const FLOAT = '<path d="M12 7V1" stroke="#004860" stroke-width=".8" stroke-linecap="round"/><rect x="10.2" y="6.5" width="3.6" height="17" rx="1.7" fill="#2b6f88" stroke="#004860" stroke-width=".6"/><rect x="9" y="8.5" width="6" height="2.6" rx=".7" fill="#d7e3e8" stroke="#004860" stroke-width=".6"/>';
 const REACH = 140; // px from the pointer
+
+// How far under the float is, 0 to 1: up for 11 seconds, then down and back.
+const ease = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
+const dive = (now) => { const t = (now / 1000) % 18; return ease((t - 11) / 3) - ease((t - 15) / 3); };
 
 export function wireShells(sea) {
   if (!sea) return () => {};
@@ -24,15 +30,19 @@ export function wireShells(sea) {
   const many = Math.max(5, Math.min(11, Math.round(width / 130)));
   const shells = Array.from({ length: many }, (_, i) => {
     const el = document.createElement('div');
+    const float = i === Math.floor(many * 0.7);
+    const size = float ? 46 : 20 + ((i * 7) % 5) * 2;
     const [outline, ribs] = SHELLS[i % SHELLS.length];
-    const size = 15 + ((i * 7) % 5) * 2;
-    el.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}"><path class="oa-shell" d="${outline}"/><path class="oa-shell-ribs" d="${ribs}"/></svg>`;
+    const [fill, line] = COLOURS[i % COLOURS.length];
+    if (float) el.className = 'oa-tiny-float';
+    el.style.cssText = `--fill:${fill};--line:${line}`;
+    el.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}">${float ? FLOAT : `<path class="oa-shell" d="${outline}"/><path class="oa-shell-ribs" d="${ribs}"/>`}</svg>`;
     layer.appendChild(el);
     // Where it floats: along the sea (0 to 1) and how far down in the front
     // wave; then how far it has been pushed from there, and how it's turning.
     return {
-      el, size, along: (i + 0.5 + 0.28 * Math.sin(i * 5.1)) / many, down: ((i * 5) % 7) / 7,
-      rest: ((i * 47) % 70) - 35, dx: 0, dy: 0, vx: 0, vy: 0, turn: 0, spin: 0,
+      el, size, float, along: (i + 0.5 + 0.28 * Math.sin(i * 5.1)) / many, down: float ? 0 : ((i * 5) % 7) / 7,
+      rest: float ? 0 : ((i * 47) % 70) - 35, dx: 0, dy: 0, vx: 0, vy: 0, turn: 0, spin: 0,
     };
   });
 
@@ -64,7 +74,9 @@ export function wireShells(sea) {
       s.dy += s.vy * dt;
       s.turn += s.spin * dt;
       const sway = still ? 0 : Math.sin(now / 1400 + s.rest) * 6;
-      const top = Math.min(height - s.size, y + s.dy - s.size / 2);
+      const under = s.float && !still ? dive(now) : 0;
+      const top = Math.min(height - s.size, y + s.dy - s.size / 2) + under * 50;
+      if (s.float) s.el.style.opacity = 1 - under;
       s.el.style.transform = `translate(${(x + s.dx - s.size / 2).toFixed(1)}px,${top.toFixed(1)}px) rotate(${(s.rest + sway + s.turn).toFixed(1)}deg)`;
     }
   }

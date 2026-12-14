@@ -1,7 +1,8 @@
 import { fillYears, saveFloat } from './save.js';
 
 // The pop-up on the data page that asks which file you want for a float: the
-// report or its readings, from all its dives or one year.
+// report or its readings, from all its dives or one year. Labs get a link to
+// Argo's own file, so nothing of ours stands between them and the data.
 export function wireDownload() {
   const box = document.createElement('dialog');
   box.className = 'oa-save';
@@ -11,26 +12,28 @@ export function wireDownload() {
     <h2 id="oa-save-title"></h2>
     <select aria-label="Which dives"></select>
     <div class="oa-save-types">
-      <button type="button" data-type="pdf"><b>PDF</b><span>A report with its graphs, to read</span></button>
+      <button type="button" data-type="pdf"><b>PDF</b><span>A report on all these dives, to read</span></button>
       <button type="button" data-type="csv"><b>CSV</b><span></span></button>
     </div>
-    <p class="oa-save-note" aria-live="polite"></p>`;
+    <p class="oa-save-note" aria-live="polite"></p>
+    <p class="oa-save-lab">For a lab or a paper, use <a target="_blank" rel="noopener">Argo’s original file</a> (NetCDF): every dive, with Argo’s own quality flags and error estimates.</p>`;
   document.body.appendChild(box);
   const years = box.querySelector('select');
   const note = box.querySelector('.oa-save-note');
   let float = null;
+  let turn = 0; // a slow download must not hold up the next float
 
   const describe = () => {
-    box.querySelector('[data-type=csv] span').textContent = `Every reading of its ${years.value ? `last dive of ${years.value}` : 'newest dive'}, for Excel or code`;
+    box.querySelector('[data-type=csv] span').textContent = `One dive: every reading of ${years.value ? `its last in ${years.value}` : 'its newest'}, for Excel or code`;
     note.textContent = '';
   };
 
+  const lock = (on) => box.querySelectorAll('[data-type], select').forEach((b) => { b.disabled = on; });
   async function save(type) {
-    const controls = box.querySelectorAll('[data-type], select');
-    controls.forEach((b) => { b.disabled = true; });
-    const f = float;
-    await saveFloat(f, type, years.value, (t) => { if (f === float) note.textContent = t; });
-    controls.forEach((b) => { b.disabled = false; });
+    const mine = turn;
+    lock(true);
+    await saveFloat(float, type, years.value, (t) => { if (mine === turn) note.textContent = t; });
+    if (mine === turn) lock(false);
   }
 
   box.addEventListener('click', (e) => {
@@ -44,7 +47,10 @@ export function wireDownload() {
   return {
     open(f) {
       float = f;
+      turn++;
+      lock(false);
       box.querySelector('h2').textContent = `Download float ${f.wmo}`;
+      box.querySelector('.oa-save-lab a').href = `https://data-argo.ifremer.fr/dac/${f.dac}/${f.wmo}/${f.wmo}_prof.nc`;
       fillYears(years, f);
       describe();
       box.showModal();

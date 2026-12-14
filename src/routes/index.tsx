@@ -150,7 +150,6 @@ function CalypsoPage() {
               a map of 100 of them, built only from what they measured, with the source of every
               number one click away.
             </p>
-            <p className="oa-hero-byline">Bhavishya Srivastava</p>
             <nav className="oa-pills" aria-label="Project links">
               <a className="oa-pill" href="/calypso-paper.pdf" target="_blank" rel="noopener">
                 Paper &#8599;
@@ -525,7 +524,7 @@ function CalypsoPage() {
 
       <footer className="oa-footer">
         <p className="oa-footer-names">Bhavishya Srivastava</p>
-        <p className="oa-footer-meta">Research project, junior year, Fall 2026</p>
+        <p className="oa-footer-meta">My junior year research project, Fall 2026</p>
         <p>
           <a href="#oa-threshold" className="oa-backtop">
             Back to top &#8593;
