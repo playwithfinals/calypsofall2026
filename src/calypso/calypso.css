@@ -1706,3 +1706,28 @@ footer.oa-footer > p > a.oa-backtop { color: var(--oa-orange); }
 .oa-eyebrow { margin-bottom: 10px; font-size: clamp(15px, 1.15vw, 20px); letter-spacing: 0.15em; font-weight: 600; color: var(--oa-orange); }
 .oa-eyebrow::before { content: '\00B7\00A0\00A0'; }
 .oa-topnav-links a.is-active { color: var(--oa-orange); background: color-mix(in srgb, var(--oa-orange) 14%, transparent); }
+
+/* The home page's big sections, each a whole screen like the intro: heading,
+   text on the left, picture on the right, as large as the window's height
+   leaves room for. `--used` is everything above and below the picture. On
+   narrow or upright screens they stack. */
+.oa-split, .oa-split-pic { width: 100%; max-width: var(--oa-wide); }
+.oa-split-pic .oa-map-window:not(:fullscreen) { box-sizing: border-box; }
+.oa-split-text > :first-child { margin-top: 0; }
+.oa-screen > .oa-atlas-head { margin-bottom: 0; }
+.oa-section-inner .oa-split-text > p:not(.oa-citations) { font-size: var(--oa-body); }
+@media (min-width: 1001px) and (orientation: landscape) {
+  .oa-screen { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - 54px); padding-top: 28px; padding-bottom: 28px; scroll-margin-top: 54px; }
+  .oa-screen > .oa-section-inner { width: 100%; }
+  .oa-screen h2 { margin-bottom: 20px; }
+  .oa-screen .oa-split-text { margin-bottom: 0; }
+  .oa-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(480px, calc((100svh - var(--used)) * var(--shape)), 64%); gap: clamp(32px, 3.2vw, 56px); align-items: start; }
+  .oa-split-map { --used: 350px; --shape: 2; }
+  .oa-split-cycle { --used: 350px; --shape: 1.81; }
+  .oa-split-impact { --used: 330px; --shape: 1.364; }
+  .oa-split-top { --used: 230px; --shape: 2; align-items: center; }
+  .oa-split-top .oa-atlas-head { margin-bottom: 48px; }
+  .oa-split .oa-plate { margin: 0; }
+  .oa-screen .oa-split-text p:not(.oa-citations) { font-size: clamp(16px, calc(11.5px + 0.42vw), 20px); line-height: 1.6; }
+  .oa-screen .oa-video-grid { gap: clamp(24px, 2.6vw, 44px); margin: 8px 0 0; }
+}

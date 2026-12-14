@@ -41,13 +41,16 @@ function DataPage() {
       </nav>
 
       <section className="oa-section oa-atlas-section">
-        <div className="oa-atlas-head">
-          <span className="oa-eyebrow">THE DATA</span>
-          <h1>Take some ocean home</h1>
-          <p>Pick a float, then download a report about it or its readings.</p>
+        <div className="oa-split oa-split-top">
+          <div className="oa-atlas-head">
+            <span className="oa-eyebrow">THE DATA</span>
+            <h1>Take some ocean home</h1>
+            <p>Pick a float, then download a report about it or its readings.</p>
+          </div>
+          <div className="oa-split-pic">
+            <MapWindow />
+          </div>
         </div>
-
-        <MapWindow />
 
         {/* The floats in a list, and beside it the picked one with what
             you can take (site/download.js). */}

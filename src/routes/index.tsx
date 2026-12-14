@@ -219,99 +219,126 @@ function CalypsoPage() {
         </div>
       </section>
 
-      <section id="oa-atlas" className="oa-section oa-atlas-section">
+      <section id="oa-atlas" className="oa-section oa-atlas-section oa-screen">
         <div className="oa-atlas-head">
           <span className="oa-eyebrow">THE MAP</span>
           <h2>Argo floats around the world</h2>
-          <p>
-            Each dot is a float, sitting where it last came up. Blue ones found cold water at the
-            surface, orange ones warm. The ones that reported recently bob a little faster. Click a
-            dot to see what it measured, and click any number to see where it came from. Drag to
-            move around, scroll to zoom, and use the corner button for full screen.
-          </p>
-          <p>
-            The map shows 100 of the roughly 3,800 floats Argo has at work, picked by chance. Every
-            dot carries its whole dive, often close to a thousand readings.
-          </p>
         </div>
-        <MapWindow />
+        <div className="oa-split oa-split-map">
+          <div className="oa-atlas-head oa-split-text">
+            <p>
+              Each dot is a float, sitting where it last came up. Blue ones found cold water at the
+              surface, orange ones warm. The ones that reported recently bob a little faster. Click
+              a dot to see what it measured, and click any number to see where it came from. Drag to
+              move around, scroll to zoom, and use the corner button for full screen.
+            </p>
+            <p>
+              The map shows 100 of the roughly 3,800 floats Argo has at work, picked by chance.
+              Every dot carries its whole dive, often close to a thousand readings.
+            </p>
+          </div>
+          <div className="oa-split-pic">
+            <MapWindow />
+          </div>
+        </div>
         {/* About this data: small numbers under the map, each clickable. */}
         <dl id="oa-stats" className="oa-stats oa-stats-under"></dl>
       </section>
 
-      <section id="oa-mechanism" className="oa-section">
+      <section id="oa-mechanism" className="oa-section oa-screen">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">HOW A FLOAT WORKS</span>
           <h2>How a float sinks and rises</h2>
-          <p>
-            A float has no engine and no propeller. Inside is a battery, a pump and a tank of oil.
-            Outside is a bag, called a bladder, about the size of a large grapefruit. Pump the oil
-            out into the bag and the float gets a little bigger without getting heavier, so it
-            rises. Pump it back in and the float shrinks, gets denser than the water, and sinks.
-          </p>
-          <p>
-            Every ten days it does the same loop. It sinks to about 1,000 metres and drifts there
-            for nine days. Then it drops to 2,000 metres and slowly rises, measuring the
-            water&rsquo;s temperature, its saltiness (salinity, worked out from how well the water
-            conducts electricity) and the pressure, which tells it how deep it is. One trip up is
-            called a <em>profile</em>. At the surface it sends the profile home by satellite, then
-            sinks again.
-          </p>
-          <figure className="oa-plate">
-            <div id="oa-cycle-anim" className="oa-cycle-anim"></div>
-            <figcaption>
-              The ten-day loop; tap the figure to pause or play it. As the float rises it measures
-              temperature and salinity, drawn in on the right. This is a drawing: the two curves
-              have the usual shapes and aren&rsquo;t one float&rsquo;s readings. Based on the Argo
-              cycle diagram by Thomas Haessig.
-              <span className="oa-phone-only"> Swipe the figure sideways to see all of it.</span>
-            </figcaption>
-          </figure>
-          <div id="oa-video-mount" className="oa-video-grid"></div>
-          <p className="oa-citations">
-            Source:{" "}
-            <a href="https://argo.ucsd.edu/how-do-floats-work/" target="_blank" rel="noopener">
-              How Do Floats Work, the Argo Program (Scripps/UCSD)
-            </a>
-            .
-          </p>
+          <div className="oa-split oa-split-cycle">
+            <div className="oa-split-text">
+              <p>
+                A float has no engine and no propeller. Inside is a battery, a pump and a tank of
+                oil. Outside is a bag, called a bladder, about the size of a large grapefruit. Pump
+                the oil out into the bag and the float gets a little bigger without getting heavier,
+                so it rises. Pump it back in and the float shrinks, gets denser than the water, and
+                sinks.
+              </p>
+              <p>
+                Every ten days it does the same loop. It sinks to about 1,000 metres and drifts
+                there for nine days. Then it drops to 2,000 metres and slowly rises, measuring the
+                water&rsquo;s temperature, its saltiness (salinity, worked out from how well the
+                water conducts electricity) and the pressure, which tells it how deep it is. One
+                trip up is called a <em>profile</em>. At the surface it sends the profile home by
+                satellite, then sinks again.
+              </p>
+              <p className="oa-citations">
+                Source:{" "}
+                <a href="https://argo.ucsd.edu/how-do-floats-work/" target="_blank" rel="noopener">
+                  How Do Floats Work, the Argo Program (Scripps/UCSD)
+                </a>
+                .
+              </p>
+            </div>
+            <figure className="oa-plate">
+              <div id="oa-cycle-anim" className="oa-cycle-anim"></div>
+              <figcaption>
+                The ten-day loop; tap the figure to pause or play it. As the float rises it measures
+                temperature and salinity, drawn in on the right. This is a drawing: the two curves
+                have the usual shapes and aren&rsquo;t one float&rsquo;s readings. Based on the Argo
+                cycle diagram by Thomas Haessig.
+                <span className="oa-phone-only"> Swipe the figure sideways to see all of it.</span>
+              </figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
-      <section id="oa-impact" className="oa-section">
+      <section id="oa-videos" className="oa-section oa-screen">
+        <div className="oa-section-inner">
+          <span className="oa-eyebrow">VIDEOS</span>
+          <h2>Two videos about Argo floats</h2>
+          <div id="oa-video-mount" className="oa-video-grid"></div>
+        </div>
+      </section>
+
+      <section id="oa-impact" className="oa-section oa-screen">
         <div className="oa-section-inner">
           <span className="oa-eyebrow">WHY IT MATTERS</span>
           <h2>One profile is a snapshot</h2>
-          <p>
-            A single profile tells you about one spot on one day. Put thousands together, every ten
-            days since the early 2000s, and you can watch the ocean change, including how much heat
-            it is soaking up.
-          </p>
-          <p>
-            The ocean has taken in about 90% of the extra heat from global warming (
-            <a
-              href="https://science.nasa.gov/earth/explore/earth-indicators/ocean-warming/"
-              target="_blank"
-              rel="noopener"
-            >
-              NASA
-            </a>
-            ). Warm water takes up more room, so the sea rises. Satellites only see the surface.
-            Floats measure what is underneath.
-          </p>
-          <figure className="oa-plate">
-            <img
-              src="/images/argo_env_impact.png"
-              alt="Infographic on the environmental impacts of Argo floats, from manufacturing and deployment to the end of a float's life on the seafloor"
-              loading="lazy"
-              width={1920}
-              height={1408}
-            />
-            <figcaption>
-              The other side: what a float costs the ocean, from the factory to the seafloor.
-              Infographic by Euro-Argo ERIC (infographics: Thomas Haessig).
-            </figcaption>
-          </figure>
+          <div className="oa-split oa-split-impact">
+            <div className="oa-split-text">
+              <p>
+                A single profile tells you about one spot on one day. Put thousands together, every
+                ten days since the early 2000s, and you can watch the ocean change, including how
+                much heat it is soaking up.
+              </p>
+              <p>
+                The ocean has taken in about 90% of the extra heat from global warming (
+                <a
+                  href="https://science.nasa.gov/earth/explore/earth-indicators/ocean-warming/"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  NASA
+                </a>
+                ). Warm water takes up more room, so the sea rises. Satellites only see the surface.
+                Floats measure what is underneath.
+              </p>
+            </div>
+            <figure className="oa-plate">
+              <a href="/images/argo_env_impact.png" target="_blank" rel="noopener" tabIndex={-1}>
+                <img
+                  src="/images/argo_env_impact.png"
+                  alt="Infographic on the environmental impacts of Argo floats, from manufacturing and deployment to the end of a float's life on the seafloor"
+                  loading="lazy"
+                  width={1920}
+                  height={1408}
+                />
+              </a>
+              <figcaption>
+                The other side: what a float costs the ocean, from the factory to the seafloor.
+                Infographic by Euro-Argo ERIC (infographics: Thomas Haessig).{" "}
+                <a href="/images/argo_env_impact.png" target="_blank" rel="noopener">
+                  See it full size
+                </a>
+              </figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
