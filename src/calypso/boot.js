@@ -32,7 +32,7 @@ function start() {
   mountInto('oa-video-mount', createLiteYoutube('WGbanFvBX38', 'Argo Floats: How Do We Measure the Ocean?'));
   mountInto('oa-video-mount', createLiteYoutube('IIUk2_u6icY', 'Purkey Float'));
 
-  wireThresholdNav();
+  disposers.push(wireThresholdNav());
 
   const stats = document.getElementById('oa-stats');
   let panel = null;

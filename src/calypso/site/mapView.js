@@ -38,8 +38,9 @@ export function startMap(onNewer) {
   let currentDispose = null;
   let drawnMap = null;
   let destroyed = false;
+  let build = 0;
 
-  wireFullscreen();
+  disposers.push(wireFullscreen());
 
   const pick = (wmo) => { selectedFloatId.value = wmo; };
   let stopClock = wireUpdated(document.getElementById('oa-updated'), generatedAt);
@@ -66,10 +67,12 @@ export function startMap(onNewer) {
   // whenever the map changes size after that (fullscreen, resize).
   let builtWidth = 0;
   function mountMap() {
-    if (!floats.length || !container.clientWidth || container.clientWidth === builtWidth) return;
+    if (destroyed || !floats.length || !container.clientWidth || container.clientWidth === builtWidth) return;
+    const mine = ++build;
     builtWidth = container.clientWidth;
     currentDispose?.();
     currentDispose = null;
+    drawnMap = null;
     container.querySelectorAll('svg, .oa-loading').forEach((el) => el.remove());
 
     const loading = document.createElement('div');
@@ -78,11 +81,20 @@ export function startMap(onNewer) {
     container.appendChild(loading);
 
     createMap(container, floats, pick).then((map) => {
-      if (destroyed) { map.dispose(); return; }
+      if (destroyed || mine !== build) { map.dispose(); return; }
       currentDispose = map.dispose;
       drawnMap = map;
       if (currentsOn) showCurrents();
       loading.remove();
+    }).catch(() => {
+      if (destroyed || mine !== build) return;
+      builtWidth = 0;
+      loading.textContent = 'Couldn’t load the map. ';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Try again';
+      retry.addEventListener('click', mountMap, { once: true });
+      loading.appendChild(retry);
     });
   }
 
@@ -137,6 +149,7 @@ export function startMap(onNewer) {
     hover: (wmo) => drawnMap?.hover(wmo),
     dispose: () => {
       destroyed = true;
+      build++;
       clearTimeout(remountTimer);
       sizes.disconnect();
       currentDispose?.();

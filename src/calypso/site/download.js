@@ -44,6 +44,8 @@ export function wireDownload() {
   return {
     open(f) {
       float = f;
+      const full = document.fullscreenElement || document.webkitFullscreenElement;
+      (full || document.body).appendChild(box);
       box.querySelector('h2').textContent = `Download float ${f.wmo}`;
       fillYears(years, f);
       describe();

@@ -30,6 +30,14 @@
 
 ## Next
 
+### Current website review
+- [x] Review dependencies, basic security, SEO, and existing tests
+- [ ] Verify desktop and phone interactions, dialogs, downloads, and map resizing
+- [ ] Fix confirmed map lifecycle and download issues; add regression tests
+- [ ] Recheck tests and the latest build after fixes
+- [ ] Complete the deep security review when its results arrive
+- [ ] Add and verify the owner-approved public sitemap
+
 - [x] Remove the thin blue seam at the bottom of both map frames
 - [x] Apply and verify AI burst/visit limits and the map frame gap fix
 - [x] Switch the float assistant to Claude only
