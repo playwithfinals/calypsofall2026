@@ -11,7 +11,8 @@ import { mixedLayerDepth, salinityMinimum, thermocline, valueAt } from "../site/
 const MODEL = "anthropic/claude-haiku-5-5";
 
 // `basis`: what the answer was worked out from, shown under it.
-export type AskResult = { answer: string; basis: string } | { error: string };
+// `byRules`: the AI couldn't answer, so simple rules did. Never saved.
+export type AskResult = { answer: string; basis: string; byRules?: true } | { error: string };
 
 const INSTRUCTIONS = `You are the research assistant on calypso, a website about real Argo ocean floats. A visitor has opened one float. You have its measurements, with statistics already worked out from every reading. Help them understand what it found and what that does and doesn't show.
 
@@ -80,6 +81,25 @@ export function keyFacts(p: Reading[]): string {
   const salty = pick((a, b) => a.salinityPsu > b.salinityPsu);
   const fresh = pick((a, b) => a.salinityPsu < b.salinityPsu);
   return `warmest ${warm.temperatureC} C at ${warm.pressureDbar} dbar; coldest ${cold.temperatureC} C at ${cold.pressureDbar} dbar; saltiest ${salty.salinityPsu} PSU at ${salty.pressureDbar} dbar; freshest ${fresh.salinityPsu} PSU at ${fresh.pressureDbar} dbar.`;
+}
+
+// When the AI can't be reached: the float's own numbers, in words. No AI.
+export function answerByRules(f: Float): AskResult {
+  const p = f.depthProfile;
+  const pick = (better: (a: Reading, b: Reading) => boolean) =>
+    p.reduce((a, b) => (better(b, a) ? b : a));
+  const at = (r: Reading) => `${Math.round(r.pressureDbar).toLocaleString("en-US")} dbar`;
+  const warm = pick((a, b) => a.temperatureC > b.temperatureC);
+  const cold = pick((a, b) => a.temperatureC < b.temperatureC);
+  const salty = pick((a, b) => a.salinityPsu > b.salinityPsu);
+  const fresh = pick((a, b) => a.salinityPsu < b.salinityPsu);
+  return {
+    answer: `The assistant can't answer right now, so here is what the float itself measured.
+
+The warmest water was ${warm.temperatureC.toFixed(1)} °C at ${at(warm)}, and the coldest ${cold.temperatureC.toFixed(1)} °C at ${at(cold)}. The saltiest was ${salty.salinityPsu.toFixed(2)} at ${at(salty)}, and the least salty ${fresh.salinityPsu.toFixed(2)} at ${at(fresh)}. 1 dbar is about 1 metre.`,
+    basis: `Taken from the dive of ${f.time.slice(0, 10)} by simple rules, not by an AI. Ask again in a little while.`,
+    byRules: true,
+  };
 }
 
 // What an oceanographer would look for in one dive, worked out from every reading.
@@ -253,7 +273,7 @@ export async function askAboutFloat(
 
   const messages = buildAskMessages(float, input, dataNote, life);
 
-  try {
+  const ask = async () => {
     const result = await streamMessage({
       model: MODEL,
       system: INSTRUCTIONS,
@@ -268,15 +288,24 @@ export async function askAboutFloat(
       }
     }
     const text = output.trim();
-    if (!text) return { error: "No answer came back for that one. Try asking it a different way." };
-    return { answer: stripEmDashes(text), basis };
-  } catch (err) {
-    const status = statusOf(err);
-    console.error("askAboutFloat failed", status, err);
-    if (status === 429)
-      return { error: "Too many questions at once. Give it a minute and try again." };
-    if (status === 402) return { error: "The site has run out of AI credits for now." };
-    if (status === 403) return { error: "The AI isn't available for this site right now." };
-    return { error: "Something went wrong answering that. Try again in a bit." };
+    if (!text) throw new Error("empty answer");
+    return text;
+  };
+  // Twice at most, and never longer than a visitor would wait. A refusal (no
+  // credits, not allowed) isn't asked again.
+  for (let round = 1; round <= 2; round++) {
+    try {
+      const text = await Promise.race([
+        ask(),
+        new Promise<never>((_, fail) => setTimeout(() => fail(new Error("no answer in time")), 25_000)),
+      ]);
+      return { answer: stripEmDashes(text), basis };
+    } catch (err) {
+      const status = statusOf(err);
+      console.error("askAboutFloat failed", round, status, err);
+      if (status === 401 || status === 402 || status === 403) break;
+      if (round === 1) await new Promise((done) => setTimeout(done, 1200));
+    }
   }
+  return answerByRules(float);
 }

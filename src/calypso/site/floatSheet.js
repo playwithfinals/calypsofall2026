@@ -35,7 +35,7 @@ export function createFloatSheet() {
     </div>`;
   document.body.appendChild(box);
   const part = (name) => box.querySelector(`[data-part=${name}]`);
-  const more = box.querySelector('details'); // closed again for each float
+  const more = box.querySelector('details'); // open again for each float
 
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -56,7 +56,7 @@ export function createFloatSheet() {
     wire: () => effect(() => {
       const picked = selectedFloatId.value != null;
       if (picked && !box.open) {
-        more.open = false;
+        more.open = true;
         box.showModal();
         for (const el of [box.querySelector('.oa-sheet-body'), box.querySelector('.oa-sheet-main'), part('ask')]) el.scrollTop = 0;
       } else if (!picked && box.open) box.close();

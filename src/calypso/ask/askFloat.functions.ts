@@ -23,7 +23,8 @@ export const requestFloatAnswer = createServerFn({ method: "POST" })
     const limitError = askLimitError(clientKey(request), data.session);
     if (limitError) return { error: limitError };
     const res = await askAboutFloat(data);
-    if (!("answer" in res)) return res;
+    // Only real answers from the model are saved.
+    if (!("answer" in res) || res.byRules) return res;
     let saved = false;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

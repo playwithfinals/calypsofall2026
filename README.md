@@ -38,7 +38,7 @@ npm writes its own `package-lock.json`; it is ignored by git, so `bun.lock` stay
 |---|---|---|
 | Map of 100 floats with their newest dives, data page with a list of the floats and downloads (PDF report, CSV), a pop-up for each float with its numbers, graphs of every dive or one year (saved as PNG), ocean depths, drift replay, Fig. 1 | ✅ works | nothing needed |
 | Note under each float | ✅ written by simple built-in rules | nothing needed |
-| "Ask this float" | shows "isn't set up on this copy" | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
+| "Ask this float" | gives the float's own numbers by simple rules | only works on the hosted site (Lovable AI); uses the float's latest readings from Argo's ERDDAP server |
 | Listen (read aloud) | ✅ uses the browser's own voices | nothing needed |
 
 The float data ships inside the project (`src/calypso/data/argo_sample.json`), so the map
@@ -48,7 +48,8 @@ works when the Argo servers are down, with the last dives it has; the page says 
 
 "Ask this float" is the one AI feature. It runs through Lovable's AI gateway, using the
 `LOVABLE_API_KEY` that Lovable provides to the hosted site, so a copy on your own computer
-shows "isn't set up on this copy". The model only receives the asked-about float's own
+answers with the float's own numbers by simple rules. The hosted site does the same when the AI
+can't be reached, after trying twice. The model only receives the asked-about float's own
 numbers. The note under each float is written by a small, readable rule set
 (`src/calypso/notes/fieldNotes.js`), no AI.
 

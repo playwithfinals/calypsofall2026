@@ -1302,7 +1302,8 @@ html, body { font-size: 18px; }
 .oa-dive-line { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .oa-dive-end { fill: #e66a54; stroke: #fff; stroke-width: 1.6; }
 .oa-dive-water { cursor: pointer; }
-figure.oa-dive figcaption { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 16px; font-variant-numeric: tabular-nums; }
+figure.oa-dive figcaption p { flex: 1 0 100%; margin: 0; font-size: 14px; line-height: 1.5; opacity: 0.8; }
+figure.oa-dive figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 12px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .oa-sheet .oa-fold { margin-top: 30px; }
 .oa-sheet .oa-fold[open] > div:last-child { padding-bottom: 28px; }
 .oa-sheet .oa-fold .oa-life { margin-top: 6px; padding-top: 8px; border-top: 0; }
@@ -1670,7 +1671,7 @@ figure.oa-dive figcaption { display: flex; align-items: center; gap: 12px; margi
    the text, the figures, the map and the downloads. */
 .oa-section-inner { max-width: var(--oa-wide); padding-left: 0; padding-right: 0; }
 .oa-atlas-head p { max-width: none; }
-.oa-section { padding-top: clamp(50px, 4.8vw, 82px); padding-bottom: clamp(50px, 4.8vw, 82px); }
+.oa-section { padding-top: clamp(56px, 6.25vw, 96px); padding-bottom: clamp(56px, 6.25vw, 96px); }
 .oa-section-inner > p:not(.oa-citations, .oa-calypso-source, .oa-abstract-lede, .oa-abstract-aside), .oa-atlas-head p, .oa-how-block p:not(.oa-citations, .oa-data-status), .oa-limits li { font-size: var(--oa-body); }
 .oa-section h2 { margin-bottom: 26px; font-size: clamp(32px, calc(23.5px + 2.1vw), 62px); text-wrap: balance; }
 .oa-section .oa-take h2 { margin-bottom: 2px; font-size: 24px; }

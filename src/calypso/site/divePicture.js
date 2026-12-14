@@ -3,8 +3,8 @@ import { PLAY_ICONS } from './playIcons.js';
 import { valueAt } from './profileFeatures.js';
 
 // The float's newest dive: its temperature as a line going down into the water.
-// In the float's pop-up the float goes down it, with one button to play and
-// pause. The data page (download.js) uses the same drawing. 1 dbar is shown as
+// In the float's pop-up the float goes down it, once by itself and then with
+// one button to play and pause. The data page (download.js) uses the same drawing. 1 dbar is shown as
 // 1 metre.
 
 const W = 420;
@@ -96,7 +96,10 @@ export function divePicture() {
   el.className = 'oa-dive';
   el.innerHTML = `
     <div class="oa-dive-water"></div>
-    <figcaption><button type="button" class="oa-drift-play"></button><span></span></figcaption>`;
+    <figcaption>
+      <p>The line is the temperature on its newest dive, from the surface down: left is colder, right is warmer. The float rides down it.</p>
+      <button type="button" class="oa-drift-play"></button><span></span>
+    </figcaption>`;
   const water = el.querySelector('.oa-dive-water');
   const button = el.querySelector('button');
   const says = el.querySelector('span');
@@ -107,6 +110,7 @@ export function divePicture() {
   let end = 0;
   let p = 0;
   let frame = 0;
+  let soon = 0; // starts the first ride once the pop-up is open
 
   const set = (state) => {
     const name = { play: 'Ride it down', pause: 'Pause', replay: 'Ride it down again' }[state];
@@ -119,10 +123,11 @@ export function divePicture() {
     water.querySelector('.oa-dive-float').setAttribute('transform', floatAt(...picture.at(p).map((v) => v.toFixed(1))));
     says.textContent = `${metres(p)}, ${degrees(valueAt(float.depthProfile, 'temperatureC', p))}`;
   }
-  const stop = () => { cancelAnimationFrame(frame); frame = 0; };
+  const stop = () => { clearTimeout(soon); cancelAnimationFrame(frame); frame = 0; };
 
   function flip() {
     if (frame) { stop(); set('play'); return; }
+    clearTimeout(soon);
     if (p >= end) go(0);
     if (calm()) { go(end); set('replay'); return; }
     set('pause');
@@ -153,6 +158,7 @@ export function divePicture() {
       water.innerHTML = picture.svg;
       says.textContent = 'Ride it down';
       set('play');
+      if (!calm()) soon = setTimeout(flip, 900);
     },
     dispose: stop,
   };

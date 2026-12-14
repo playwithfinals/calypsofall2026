@@ -88,7 +88,7 @@
 :root {
   --radius: 0.625rem;
   /* The hero, the maps and the data page all start and end at the same place. */
-  --oa-wide: min(1560px, 100vw - 2 * max(24px, 13vw - 62px));
+  --oa-wide: min(1440px, 100vw - 2 * max(24px, 15.5vw - 64px));
   /* Text grows a little with the window too. */
   --oa-body: clamp(17px, calc(15.4px + 0.3vw), 21.5px);
   /* calypso palette: paper, ink, shelf water, one warm accent, and the

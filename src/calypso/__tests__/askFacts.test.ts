@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { buildAskMessages, keyFacts } from "../ask/askFloat.server";
+import { answerByRules, buildAskMessages, keyFacts } from "../ask/askFloat.server";
 import { loadArgoFloats } from "../data/index.js";
 import { loadBundled } from "../data/bundled.js";
 
@@ -44,5 +44,22 @@ describe("the model gets the true extremes, not just a sample", () => {
   it("asks for plain text, so no stray markdown asterisks", () => {
     const server = readFileSync("src/calypso/ask/askFloat.server.ts", "utf8");
     expect(server).toMatch(/Plain text only: no markdown/);
+  });
+});
+
+describe("when the AI can't answer", () => {
+  it("gives the float's own extremes, says no AI wrote them, and marks them so they aren't saved", () => {
+    for (const f of floats) {
+      const res = answerByRules(f as unknown as Parameters<typeof answerByRules>[0]);
+      if (!("answer" in res)) throw new Error("no answer");
+      const t = f.depthProfile.map((r) => r.temperatureC);
+      const s = f.depthProfile.map((r) => r.salinityPsu);
+      expect(res.answer).toContain(`warmest water was ${Math.max(...t).toFixed(1)} °C`);
+      expect(res.answer).toContain(`coldest ${Math.min(...t).toFixed(1)} °C`);
+      expect(res.answer).toContain(`saltiest was ${Math.max(...s).toFixed(2)}`);
+      expect(res.answer).toContain(`least salty ${Math.min(...s).toFixed(2)}`);
+      expect(res.basis).toContain("not by an AI");
+      expect(res.byRules).toBe(true);
+    }
   });
 });
