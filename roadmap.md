@@ -30,6 +30,7 @@
 
 ## Next
 
+- [x] Remove the thin blue seam at the bottom of both map frames
 - [x] Apply and verify AI burst/visit limits and the map frame gap fix
 - [x] Switch the float assistant to Claude only
 - [ ] Verify a live Claude answer after AI credits are replenished (test currently returns out-of-AI-credits)

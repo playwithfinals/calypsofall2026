@@ -229,7 +229,15 @@ code {
   overflow: hidden;
 }
 
-#map > svg { display: block; }
+/* Bleed one pixel into the clipped frame so subpixel edges cannot expose
+   the ocean background beneath Antarctica or around the rounded corners. */
+#map > svg {
+  display: block;
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+}
 
 /* Overlay on top of the map for controls. Not
    clipped by the map's SVG. pointer-events: none so it doesn't block
