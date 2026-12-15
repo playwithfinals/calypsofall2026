@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { bootCalypso } from "@/calypso/boot";
 import { MapWindow } from "@/calypso/MapParts";
 import { Footer } from "@/calypso/Footer";
+import { HeaderClock } from "@/calypso/HeaderClock";
 
 const TITLE = "calypso: provenance-aware exploration of the Argo float network";
 const DESCRIPTION =
@@ -92,6 +93,7 @@ function CalypsoPage() {
         <a className="oa-topnav-brand" href="#oa-threshold" tabIndex={visible ? 0 : -1}>
           <em>calypso</em>
         </a>
+        <HeaderClock visible={visible} />
         <div className="oa-topnav-links">
           {NAV.map((n) => (
             <a
