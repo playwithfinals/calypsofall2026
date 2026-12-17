@@ -30,9 +30,6 @@
 
 ## Next
 
-- [x] Add and verify the native IST-first am/pm clock in both headers
-- [ ] Verify balanced text/image proportions, stacked spacing, and upright intro height on both pages
-
 ### Current website review
 - [x] Review dependencies, basic security, SEO, and existing tests
 - [ ] Verify desktop and phone interactions, dialogs, downloads, and map resizing

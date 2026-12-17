@@ -3,7 +3,6 @@ import { useEffect } from "react";
 
 import { MapWindow } from "@/calypso/MapParts";
 import { Footer } from "@/calypso/Footer";
-import { HeaderClock } from "@/calypso/HeaderClock";
 import { bootDataPage } from "@/calypso/site/dataPage";
 
 const TITLE = "Download data: calypso";
@@ -36,7 +35,6 @@ function DataPage() {
         <Link className="oa-topnav-brand" to="/">
           <em>calypso</em>
         </Link>
-        <HeaderClock />
         <div className="oa-topnav-links">
           <Link to="/">Home</Link>
         </div>
