@@ -1,4 +1,4 @@
 # For make_figures.py. fingerprint.py needs only Python itself.
-numpy==2.4.4
+numpy==2.5.5
 matplotlib==3.11.2
 gsw==3.6.23
